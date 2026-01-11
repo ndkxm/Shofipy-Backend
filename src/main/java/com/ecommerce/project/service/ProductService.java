@@ -7,4 +7,5 @@ public interface ProductService {
     public ProductDTO addProduct(Long categoryId, ProductDTO productDTO);
     public ProductResponse getAllProducts();
     public ProductResponse searchByCategoryId(Long categoryId);
+    public ProductResponse searchByKeyword(String keyword);
 }

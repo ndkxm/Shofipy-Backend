@@ -64,4 +64,16 @@ public class ProductServiceImp implements ProductService {
         productResponse.setContent(productDTOList);
         return productResponse;
     }
+
+    @Override
+    public ProductResponse searchByKeyword(String keyword) {
+        List<Product> productsByKeyword = productRepository.findByProductNameLikeIgnoreCase('%' + keyword + '%');
+        if(productsByKeyword.isEmpty())
+            throw new APIException("No product found!");
+        List<ProductDTO> productDTOList = productsByKeyword.stream()
+                .map(product -> modelMapper.map(product, ProductDTO.class)).toList();
+        ProductResponse productResponse = new ProductResponse();
+        productResponse.setContent(productDTOList);
+        return productResponse;
+    }
 }

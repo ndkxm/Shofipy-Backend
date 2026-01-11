@@ -29,13 +29,19 @@ public class ProductController {
         return new ResponseEntity<>(productResponse, HttpStatus.OK);
     }
 
+    @GetMapping("public/products/keyword/{keyword}")
+    public ResponseEntity<ProductResponse> getAllProductsByKeyword(@PathVariable String keyword) {
+        ProductResponse productResponse = productService.searchByKeyword(keyword);
+        return new ResponseEntity<>(productResponse, HttpStatus.OK);
+    }
+
     @PostMapping("/admin/categories/{categoryId}/product")
     public ResponseEntity<ProductDTO> addProduct(@PathVariable Long categoryId,
                                                  @RequestBody  ProductDTO productDTO) {
-
         ProductDTO status =  productService.addProduct(categoryId, productDTO);
         return new ResponseEntity<>(status,HttpStatus.CREATED);
     }
+
 
 
 }
