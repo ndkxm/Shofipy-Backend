@@ -10,6 +10,7 @@ import com.ecommerce.project.repositories.CategoryRepository;
 import com.ecommerce.project.repositories.ProductRepository;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -33,7 +34,13 @@ public class ProductServiceImp implements ProductService {
     CategoryRepository  categoryRepository;
 
     @Autowired
+    FileService fileService;
+
+    @Autowired
     private ModelMapper modelMapper;
+
+    @Value("${project.image}")
+    String path;
 
     @Override
     public ProductDTO addProduct(Long categoryId, ProductDTO productDTO) {
@@ -114,26 +121,11 @@ public class ProductServiceImp implements ProductService {
     public ProductDTO updateProductImage(Long productId, MultipartFile file) throws IOException {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product",  "productId", productId));
-        String path = "images/";
-        String fileName = uploadImage(path, file);
+
+        String fileName = fileService.uploadImage(path, file);
         product.setImage(fileName);
         productRepository.save(product);
         return modelMapper.map(product, ProductDTO.class);
-    }
-
-    private String uploadImage(String path, MultipartFile file) throws IOException {
-        String originalFilename = file.getOriginalFilename();
-        String fileName = UUID.randomUUID().toString()
-                .concat(originalFilename.substring(originalFilename.lastIndexOf('.')));
-        String filePath = path + File.separator + fileName;
-
-        File folder = new File(path);
-        if(!folder.exists()){
-            folder.mkdirs();
-        }
-
-        Files.copy(file.getInputStream(), Paths.get(filePath));
-        return fileName;
     }
 }
 
