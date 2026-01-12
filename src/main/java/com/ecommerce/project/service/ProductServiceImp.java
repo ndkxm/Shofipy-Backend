@@ -12,6 +12,7 @@ import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.security.ProtectionDomain;
 import java.util.List;
 import java.util.Optional;
 
@@ -92,7 +93,14 @@ public class ProductServiceImp implements ProductService {
 
         productRepository.save(productWithId);
         return modelMapper.map(productWithId, ProductDTO.class);
+    }
 
+    @Override
+    public ProductDTO deleteProductById(Long productId) {
+        Product deletedProduct = productRepository.findById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product",  "productId", productId));
+        productRepository.delete(deletedProduct);
+        return modelMapper.map(deletedProduct, ProductDTO.class);
     }
 }
 

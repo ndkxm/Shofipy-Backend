@@ -49,5 +49,11 @@ public class ProductController {
         return new ResponseEntity<>(updatedProduct, HttpStatus.OK);
     }
 
+    @DeleteMapping("/admin/products/{productId}")
+    public ResponseEntity<ProductDTO> deleteProduct(@PathVariable Long productId) {
+        ProductDTO status = productService.deleteProductById(productId);
+        return new ResponseEntity<>(status, HttpStatus.OK);
+    }
+
 
 }
