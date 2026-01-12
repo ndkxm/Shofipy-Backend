@@ -17,19 +17,19 @@ public class ProductController {
         this.productService = productService;
     }
 
-    @GetMapping("public/products")
+    @GetMapping("/public/products")
     public ResponseEntity<ProductResponse> getAllProducts() {
         ProductResponse productResponse = productService.getAllProducts();
         return new ResponseEntity<>(productResponse, HttpStatus.OK);
     }
 
-    @GetMapping("public/categories/{categoryId}/products")
+    @GetMapping("/public/categories/{categoryId}/products")
     public ResponseEntity<ProductResponse> getAllProductsByCategoryId(@PathVariable Long categoryId) {
         ProductResponse productResponse = productService.searchByCategoryId(categoryId);
         return new ResponseEntity<>(productResponse, HttpStatus.OK);
     }
 
-    @GetMapping("public/products/keyword/{keyword}")
+    @GetMapping("/public/products/keyword/{keyword}")
     public ResponseEntity<ProductResponse> getAllProductsByKeyword(@PathVariable String keyword) {
         ProductResponse productResponse = productService.searchByKeyword(keyword);
         return new ResponseEntity<>(productResponse, HttpStatus.OK);
@@ -42,6 +42,12 @@ public class ProductController {
         return new ResponseEntity<>(status,HttpStatus.CREATED);
     }
 
+    @PutMapping("/admin/products/{productId}")
+    public ResponseEntity<ProductDTO>  updateProduct(@PathVariable Long productId,
+                                                     @RequestBody ProductDTO productDTO) {
+        ProductDTO updatedProduct = productService.updateProductById(productId, productDTO);
+        return new ResponseEntity<>(updatedProduct, HttpStatus.OK);
+    }
 
 
 }

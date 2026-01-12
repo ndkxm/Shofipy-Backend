@@ -8,4 +8,5 @@ public interface ProductService {
     public ProductResponse getAllProducts();
     public ProductResponse searchByCategoryId(Long categoryId);
     public ProductResponse searchByKeyword(String keyword);
+    public ProductDTO updateProductById(Long productId, ProductDTO productDTO);
 }

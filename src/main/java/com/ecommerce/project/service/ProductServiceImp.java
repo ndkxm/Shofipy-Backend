@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class ProductServiceImp implements ProductService {
@@ -76,4 +77,22 @@ public class ProductServiceImp implements ProductService {
         productResponse.setContent(productDTOList);
         return productResponse;
     }
+
+    @Override
+    public ProductDTO updateProductById(Long productId, ProductDTO productDTO) {
+        Product productWithId = productRepository.findById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product",  "productId", productId));
+
+        productWithId.setProductName(productDTO.getProductName());
+        productWithId.setDescription(productDTO.getDescription());
+        productWithId.setPrice(productDTO.getPrice());
+        productWithId.setDiscount(productDTO.getDiscount());
+        double specialPrice = productWithId.getPrice() - ((productWithId.getDiscount() * 0.01) * productWithId.getPrice());
+        productWithId.setSpecialPrice(specialPrice);
+
+        productRepository.save(productWithId);
+        return modelMapper.map(productWithId, ProductDTO.class);
+
+    }
 }
+
