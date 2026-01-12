@@ -11,6 +11,10 @@ import com.ecommerce.project.repositories.ProductRepository;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -68,39 +72,79 @@ public class ProductServiceImp implements ProductService {
     }
 
     @Override
-    public ProductResponse getAllProducts() {
-        List<Product> products = productRepository.findAll();
-        if(products.isEmpty()) throw new APIException("No product found!");
-        List<ProductDTO> productDTOList = products.stream()
+    public ProductResponse getAllProducts(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
+        Sort sortInfo = sortOrder.equalsIgnoreCase("asc")
+                        ? Sort.by(sortBy).ascending()
+                        : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(pageNumber, pageSize, sortInfo);
+        Page<Product> productPage = productRepository.findAll(pageable);
+
+        if(productPage.isEmpty()) throw new APIException("No product found!");
+
+        List<ProductDTO> productDTOList = productPage.stream()
                 .map(product -> modelMapper.map(product, ProductDTO.class)).toList();
         ProductResponse productResponse = new ProductResponse();
+
         productResponse.setContent(productDTOList);
+        productResponse.setTotalPages(productPage.getTotalPages());
+        productResponse.setTotalElements(productPage.getTotalElements());
+        productResponse.setPageNumber(productPage.getNumber());
+        productResponse.setPageSize(productPage.getSize());
+        productResponse.setLastPage(productPage.isLast());
+
         return productResponse;
     }
 
     @Override
-    public ProductResponse searchByCategoryId(Long categoryId) {
+    public ProductResponse searchByCategoryId(Long categoryId, Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
         Category category = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category",  "categoryId", categoryId));
-        List<Product> productsByCategory = productRepository.findByCategory(category);
-        if(productsByCategory.isEmpty())
-            throw new APIException("No product found!");
-        List<ProductDTO> productDTOList = productsByCategory.stream()
+
+        Sort sortInfo = sortOrder.equalsIgnoreCase("asc")
+                ? Sort.by(sortBy).ascending()
+                : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(pageNumber, pageSize, sortInfo);
+
+        Page<Product> productPage = productRepository.findByCategory(category, pageable);
+        if(productPage.isEmpty()) throw new APIException("No product found!");
+
+        List<ProductDTO> productDTOList = productPage.stream()
                 .map(product -> modelMapper.map(product, ProductDTO.class)).toList();
         ProductResponse productResponse = new ProductResponse();
+
         productResponse.setContent(productDTOList);
+        productResponse.setTotalPages(productPage.getTotalPages());
+        productResponse.setTotalElements(productPage.getTotalElements());
+        productResponse.setPageNumber(productPage.getNumber());
+        productResponse.setPageSize(productPage.getSize());
+        productResponse.setLastPage(productPage.isLast());
+
         return productResponse;
     }
 
     @Override
-    public ProductResponse searchByKeyword(String keyword) {
-        List<Product> productsByKeyword = productRepository.findByProductNameLikeIgnoreCase('%' + keyword + '%');
-        if(productsByKeyword.isEmpty())
+    public ProductResponse searchByKeyword(String keyword, Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
+        Sort sortInfo = sortOrder.equalsIgnoreCase("asc")
+                ? Sort.by(sortBy).ascending()
+                : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(pageNumber, pageSize, sortInfo);
+        Page<Product> productPage = productRepository
+                .findByProductNameLikeIgnoreCase('%' + keyword + '%', pageable);
+
+        if(productPage.isEmpty())
             throw new APIException("No product found!");
-        List<ProductDTO> productDTOList = productsByKeyword.stream()
+
+        List<ProductDTO> productDTOList = productPage.stream()
                 .map(product -> modelMapper.map(product, ProductDTO.class)).toList();
         ProductResponse productResponse = new ProductResponse();
+
         productResponse.setContent(productDTOList);
+        productResponse.setTotalPages(productPage.getTotalPages());
+        productResponse.setTotalElements(productPage.getTotalElements());
+        productResponse.setPageNumber(productPage.getNumber());
+        productResponse.setPageSize(productPage.getSize());
+        productResponse.setLastPage(productPage.isLast());
+
         return productResponse;
     }
 
