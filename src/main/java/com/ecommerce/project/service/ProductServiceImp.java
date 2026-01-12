@@ -46,14 +46,25 @@ public class ProductServiceImp implements ProductService {
     public ProductDTO addProduct(Long categoryId, ProductDTO productDTO) {
         Category category = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category",  "categoryId", categoryId));
-        Product product = modelMapper.map(productDTO, Product.class);
-        product.setCategory(category);
-        product.setImage("default.png");
-        double specialPrice = product.getPrice() - ((product.getDiscount() * 0.01) * product.getPrice());
-        product.setSpecialPrice(specialPrice);
-        productRepository.save(product);
+        boolean isProductExist = true;
+        List<Product> products = category.getProducts();
+        for(Product product : products){
+            if(product.getProductName().equals(productDTO.getProductName())){
+                isProductExist = false;
+                throw new APIException("Product already exists!");
+            }
+        }
+        if(isProductExist){
+            Product product = modelMapper.map(productDTO, Product.class);
+            product.setCategory(category);
+            product.setImage("default.png");
+            double specialPrice = product.getPrice() - ((product.getDiscount() * 0.01) * product.getPrice());
+            product.setSpecialPrice(specialPrice);
+            productRepository.save(product);
 
-        return modelMapper.map(product, ProductDTO.class);
+            return modelMapper.map(product, ProductDTO.class);
+        }
+        return null;
     }
 
     @Override

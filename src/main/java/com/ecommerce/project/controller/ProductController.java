@@ -3,6 +3,7 @@ package com.ecommerce.project.controller;
 import com.ecommerce.project.payload.ProductDTO;
 import com.ecommerce.project.payload.ProductResponse;
 import com.ecommerce.project.service.ProductService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -41,7 +42,7 @@ public class ProductController {
 
     @PostMapping("/admin/categories/{categoryId}/product")
     public ResponseEntity<ProductDTO> addProduct(@PathVariable Long categoryId,
-                                                 @RequestBody  ProductDTO productDTO) {
+                                                 @RequestBody @Valid ProductDTO productDTO) {
         ProductDTO status =  productService.addProduct(categoryId, productDTO);
         return new ResponseEntity<>(status,HttpStatus.CREATED);
     }
