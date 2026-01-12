@@ -79,7 +79,7 @@ public class ProductServiceImp implements ProductService {
     }
 
     @Override
-    public ProductDTO updateProduct(Long productId, ProductDTO productDTO) {
+    public ProductDTO updateProductById(Long productId, ProductDTO productDTO) {
         Product productWithId = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product",  "productId", productId));
 

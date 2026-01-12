@@ -45,7 +45,7 @@ public class ProductController {
     @PutMapping("/admin/products/{productId}")
     public ResponseEntity<ProductDTO>  updateProduct(@PathVariable Long productId,
                                                      @RequestBody ProductDTO productDTO) {
-        ProductDTO updatedProduct = productService.updateProduct(productId, productDTO);
+        ProductDTO updatedProduct = productService.updateProductById(productId, productDTO);
         return new ResponseEntity<>(updatedProduct, HttpStatus.OK);
     }
 
