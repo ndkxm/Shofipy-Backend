@@ -4,8 +4,12 @@ import com.ecommerce.project.payload.ProductDTO;
 import com.ecommerce.project.payload.ProductResponse;
 import com.ecommerce.project.service.ProductService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
 
 @RestController
 @RequestMapping("/api")
@@ -55,5 +59,10 @@ public class ProductController {
         return new ResponseEntity<>(status, HttpStatus.OK);
     }
 
-
+    @PutMapping(value = "/products/{productId}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ProductDTO> updateProductImage(@PathVariable Long productId,
+                                                         @RequestParam("file") MultipartFile file) throws IOException {
+        ProductDTO updatedProductImage = productService.updateProductImage(productId, file);
+        return new ResponseEntity<ProductDTO>(updatedProductImage, HttpStatus.OK);
+    }
 }
