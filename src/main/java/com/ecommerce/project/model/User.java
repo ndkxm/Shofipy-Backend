@@ -25,7 +25,7 @@ public class User {
     private Long userId;
 
     @NotBlank
-    @Size(min = 3, max = 20, message = "Username must contain at least 3 characters and max 20 characters!")
+    @Size(min = 3, max = 50, message = "Username must contain at least 3 characters and max 50 characters!")
     @Column(name = "username")
     private String userName;
 
@@ -35,7 +35,7 @@ public class User {
     private String userEmail;
 
     @NotBlank
-    @Size(min = 8, message = "Password mus contain at least 8 characters!")
+    @Size(min = 8, message = "Password must contain at least 8 characters!")
     @Column(name = "password")
     private String userPassword;
 
