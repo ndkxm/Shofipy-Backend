@@ -3,6 +3,7 @@ package com.ecommerce.project.controller;
 import com.ecommerce.project.payload.ProductDTO;
 import com.ecommerce.project.payload.ProductResponse;
 import com.ecommerce.project.service.ProductService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -26,6 +27,7 @@ public class ProductController {
     }
 
     @GetMapping("/public/products")
+    @Operation(description = "Get All Products")
     public ResponseEntity<ProductResponse> getAllProducts(
             @RequestParam(name = "pageNumber", defaultValue = PAGE_NUMBER, required = false) Integer pageNumber,
             @RequestParam(name = "pageSize", defaultValue = PAGE_SIZE, required = false) Integer pageSize,
@@ -37,6 +39,7 @@ public class ProductController {
     }
 
     @GetMapping("/public/categories/{categoryId}/products")
+    @Operation(description = "Get All Product By CategoryID")
     public ResponseEntity<ProductResponse> getAllProductsByCategoryId(
             @PathVariable Long categoryId,
             @RequestParam(name = "pageNumber", defaultValue = PAGE_NUMBER, required = false) Integer pageNumber,
@@ -50,6 +53,7 @@ public class ProductController {
     }
 
     @GetMapping("/public/products/keyword/{keyword}")
+    @Operation(description = "Get All Product By Keyword")
     public ResponseEntity<ProductResponse> getAllProductsByKeyword(
             @PathVariable String keyword,
             @RequestParam(name = "pageNumber", defaultValue = PAGE_NUMBER, required = false) Integer pageNumber,
@@ -63,6 +67,7 @@ public class ProductController {
     }
 
     @PostMapping("/admin/categories/{categoryId}/product")
+    @Operation(description = "Add Product")
     public ResponseEntity<ProductDTO> addProduct(@PathVariable Long categoryId,
                                                  @RequestBody @Valid ProductDTO productDTO) {
         ProductDTO status =  productService.addProduct(categoryId, productDTO);
@@ -70,6 +75,7 @@ public class ProductController {
     }
 
     @PutMapping("/admin/products/{productId}")
+    @Operation(description = "Update Product")
     public ResponseEntity<ProductDTO>  updateProduct(@PathVariable Long productId,
                                                      @RequestBody ProductDTO productDTO) {
         ProductDTO updatedProduct = productService.updateProductById(productId, productDTO);
@@ -77,12 +83,14 @@ public class ProductController {
     }
 
     @DeleteMapping("/admin/products/{productId}")
+    @Operation(description = "Delete Product")
     public ResponseEntity<ProductDTO> deleteProduct(@PathVariable Long productId) {
         ProductDTO status = productService.deleteProductById(productId);
         return new ResponseEntity<>(status, HttpStatus.OK);
     }
 
     @PutMapping(value = "/products/{productId}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(description = "Update Product Image")
     public ResponseEntity<ProductDTO> updateProductImage(@PathVariable Long productId,
                                                          @RequestParam("file") MultipartFile file) throws IOException {
         ProductDTO updatedProductImage = productService.updateProductImage(productId, file);

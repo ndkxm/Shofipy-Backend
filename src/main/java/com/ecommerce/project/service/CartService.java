@@ -1,0 +1,18 @@
+package com.ecommerce.project.service;
+
+import com.ecommerce.project.payload.CartDTO;
+import jakarta.transaction.Transactional;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+public interface CartService {
+    public CartDTO addProductToCart(Long productId, Long quantity);
+    public List<CartDTO> getAllCarts();
+    public CartDTO getUserCart(String email);
+    @Transactional
+    public CartDTO updateProductQuantity(Long productId, Long quantity);
+    @Transactional
+    public String deleteProduct(Long cartId, Long productId);
+    void updateProductInCart(Long cartId, Long productId);
+}

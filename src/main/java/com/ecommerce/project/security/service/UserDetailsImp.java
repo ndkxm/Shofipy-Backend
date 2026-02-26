@@ -41,9 +41,9 @@ public class UserDetailsImp implements UserDetails {
         return new UserDetailsImp(
                 user.getUserId(),
                 authorities,
-                user.getUserEmail(),
-                user.getUserPassword(),
-                user.getUserName()
+                user.getEmail(),
+                user.getPassword(),
+                user.getUsername()
         );
     }
 

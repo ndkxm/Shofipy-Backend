@@ -10,10 +10,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CategoryDTO {
-
     private Long categoryId;
-
-    @NotBlank
-    @Size(min = 5, message = "Category's name must contain at least 5 characters")
     private String categoryName;
 }

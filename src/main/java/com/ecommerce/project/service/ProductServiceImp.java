@@ -2,10 +2,13 @@ package com.ecommerce.project.service;
 
 import com.ecommerce.project.exceptions.APIException;
 import com.ecommerce.project.exceptions.ResourceNotFoundException;
+import com.ecommerce.project.model.Cart;
 import com.ecommerce.project.model.Category;
 import com.ecommerce.project.model.Product;
 import com.ecommerce.project.payload.ProductDTO;
 import com.ecommerce.project.payload.ProductResponse;
+import com.ecommerce.project.repositories.CartItemRepository;
+import com.ecommerce.project.repositories.CartRepository;
 import com.ecommerce.project.repositories.CategoryRepository;
 import com.ecommerce.project.repositories.ProductRepository;
 import org.modelmapper.ModelMapper;
@@ -39,6 +42,15 @@ public class ProductServiceImp implements ProductService {
 
     @Autowired
     FileService fileService;
+
+    @Autowired
+    private CartItemRepository cartItemRepository;
+
+    @Autowired
+    private CartRepository cartRepository;
+
+    @Autowired
+    private CartService cartService;
 
     @Autowired
     private ModelMapper modelMapper;
@@ -161,6 +173,12 @@ public class ProductServiceImp implements ProductService {
         productWithId.setSpecialPrice(specialPrice);
 
         productRepository.save(productWithId);
+
+        List<Cart> carts = cartRepository.findCartsByProductId(productId);
+        carts.forEach(cart -> {
+            cartService.updateProductInCart(cart.getCartId(), productId);
+        });
+
         return modelMapper.map(productWithId, ProductDTO.class);
     }
 
@@ -169,6 +187,13 @@ public class ProductServiceImp implements ProductService {
         Product deletedProduct = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product",  "productId", productId));
         productRepository.delete(deletedProduct);
+
+        List<Cart> carts = cartRepository.findCartsByProductId(productId);
+
+        carts.forEach(cart -> {
+            cartService.deleteProduct(cart.getCartId(),  productId);
+        });
+
         return modelMapper.map(deletedProduct, ProductDTO.class);
     }
 

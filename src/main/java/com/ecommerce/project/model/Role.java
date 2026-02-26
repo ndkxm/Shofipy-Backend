@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 @Entity(name = "roles")
 @Data
 @NoArgsConstructor
+@Table(name = "roles")
 public class Role {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

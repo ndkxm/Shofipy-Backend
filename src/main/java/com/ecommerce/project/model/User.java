@@ -16,7 +16,7 @@ import java.util.Set;
 @NoArgsConstructor
 @AllArgsConstructor
 @Data
-@Table(uniqueConstraints = @UniqueConstraint(columnNames = {"username", "email"}))
+@Table(name = "users", uniqueConstraints = @UniqueConstraint(columnNames = {"username", "email"}))
 @ToString
 public class User {
     @Id
@@ -27,17 +27,17 @@ public class User {
     @NotBlank
     @Size(min = 3, max = 50, message = "Username must contain at least 3 characters and max 50 characters!")
     @Column(name = "username")
-    private String userName;
+    private String username;
 
     @NotBlank
     @Email
     @Column(name = "email")
-    private String userEmail;
+    private String email;
 
     @NotBlank
     @Size(min = 8, message = "Password must contain at least 8 characters!")
     @Column(name = "password")
-    private String userPassword;
+    private String password;
 
     @Getter
     @Setter
@@ -57,16 +57,16 @@ public class User {
 
     @Getter
     @Setter
-    @ManyToMany(fetch = FetchType.EAGER, cascade = {CascadeType.MERGE, CascadeType.PERSIST})
-    @JoinTable(name = "user_address",
-                joinColumns = @JoinColumn(name = "user_id"),
-                inverseJoinColumns = @JoinColumn(name = "address_id")
-            )
+    @OneToMany(mappedBy = "user", fetch = FetchType.EAGER, cascade = {CascadeType.MERGE, CascadeType.PERSIST})
     private List<Address> address = new ArrayList<>();
 
-    public User(String userName, String userEmail, String userPassword) {
-        this.userName = userName;
-        this.userEmail = userEmail;
-        this.userPassword = userPassword;
+    @ToString.Exclude
+    @OneToOne(mappedBy = "user", cascade = { CascadeType.PERSIST , CascadeType.MERGE}, orphanRemoval = true)
+    private Cart cart;
+
+    public User(String username, String email, String password) {
+        this.username = username;
+        this.email = email;
+        this.password = password;
     }
 }

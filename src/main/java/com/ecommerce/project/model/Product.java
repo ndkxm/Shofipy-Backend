@@ -9,10 +9,14 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Entity(name = "products")
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
+@Table(name = "products")
 @ToString
 public class Product {
     @Id
@@ -30,7 +34,7 @@ public class Product {
     private String description;
 
     @Min(value = 1, message = "Product's quantity must at least 1!")
-    private Integer quantity;
+    private Long quantity;
 
     @Min(value = 0, message = "Products's price must not negative or blank!")
     private double price;
@@ -46,4 +50,8 @@ public class Product {
     @ManyToOne
     @JoinColumn(name = "seller_id")
     private User user;
+
+    @OneToMany(mappedBy = "product" , cascade = {CascadeType.PERSIST, CascadeType.MERGE})
+    private List<CartItem> products = new ArrayList<>();
+
 }

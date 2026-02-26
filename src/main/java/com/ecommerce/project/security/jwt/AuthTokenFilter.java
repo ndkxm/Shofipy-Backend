@@ -1,5 +1,7 @@
 package com.ecommerce.project.security.jwt;
 
+import com.ecommerce.project.security.service.UserDetailsImp;
+import com.ecommerce.project.security.service.UserDetailsServiceImp;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -9,8 +11,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -23,7 +25,7 @@ public class AuthTokenFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(AuthTokenFilter.class);
 
     @Autowired
-    private UserDetailsService userDetailsService;
+    private UserDetailsServiceImp userDetailsService;
 
     @Autowired
     private JwtUtils jwtUtils;
@@ -36,7 +38,7 @@ public class AuthTokenFilter extends OncePerRequestFilter {
             String jwt = parseJWT(request);
             if(jwt != null && jwtUtils.validateJwtToken(jwt)) {
                 String username =  jwtUtils.getUsernameFromJwtToken(jwt);
-                UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+                UserDetails userDetails = (UserDetailsImp) userDetailsService.loadUserByUsername(username);
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                         userDetails, null, userDetails.getAuthorities()
                 );
@@ -53,8 +55,14 @@ public class AuthTokenFilter extends OncePerRequestFilter {
     }
 
     private String parseJWT(HttpServletRequest request) {
-        String jwt = jwtUtils.getJwtFromHeader(request);
-        log.debug("AuthTokenFilter.java: {}", jwt);
-        return jwt;
+        String jwtFromCookies = jwtUtils.getJwtFromCookies(request);
+        if(jwtFromCookies != null) {
+            return jwtFromCookies;
+        }
+        String jwtFromHeader = jwtUtils.getJwtFromHeader(request);
+        if(jwtFromHeader != null) {
+            return jwtFromHeader;
+        }
+        return null;
     }
 }

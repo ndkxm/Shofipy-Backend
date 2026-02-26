@@ -1,29 +1,29 @@
 package com.ecommerce.project.security.response;
 
+import lombok.ToString;
+
 import java.util.List;
 
-public class LoginResponse {
+public class UserInfoResponse {
     private Long id;
-
-    private String jwtToken;
 
     private String username;
 
     private List<String> roles;
 
-    public LoginResponse(Long id, String username, List<String> roles, String jwtToken) {
+    private String jwtToken;
+
+    public UserInfoResponse(Long id, String username, List<String> roles, String jwtToken) {
         this.id = id;
         this.username = username;
         this.roles = roles;
         this.jwtToken = jwtToken;
     }
 
-    public String getJwtToken() {
-        return jwtToken;
-    }
-
-    public void setJwtToken(String jwtToken) {
-        this.jwtToken = jwtToken;
+    public UserInfoResponse(Long id, String username, List<String> roles) {
+        this.id = id;
+        this.username = username;
+        this.roles = roles;
     }
 
     public List<String> getRoles() {
@@ -42,4 +42,7 @@ public class LoginResponse {
         this.username = username;
     }
 
+    public String getJwtToken() {
+        return jwtToken;
+    }
 }

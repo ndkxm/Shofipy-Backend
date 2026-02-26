@@ -10,10 +10,11 @@ import lombok.ToString;
 import java.util.ArrayList;
 import java.util.List;
 
-@Entity(name = "addresses")
+@Entity
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@Table(name = "addresses")
 @ToString
 public class Address {
     @Id
@@ -22,6 +23,9 @@ public class Address {
 
     @NotBlank
     private String street;
+
+    @NotBlank
+    private String country;
 
     @NotBlank
     private String buildingName;
@@ -36,7 +40,8 @@ public class Address {
     private String zipcode;
 
     @ToString.Exclude
-    @ManyToMany(mappedBy = "address")
-    private List<User> users = new ArrayList<>();
+    @ManyToOne(cascade = CascadeType.ALL)
+    @JoinColumn(name = "user_id")
+    private User user;
 
 }
