@@ -71,18 +71,18 @@ public class JwtUtils {
     public String generateJwtTokenFromUsername(UserDetailsImp userDetails) {
         String username = userDetails.getUsername();
         return Jwts.builder()
-                .subject(username)
-                .issuedAt(new Date())
-                .expiration(new Date((new Date().getTime() + JwtExpirationMs)))
+                .setSubject(username)
+                .setIssuedAt(new Date())
+                .setExpiration(new Date((new Date().getTime() + JwtExpirationMs)))
                 .signWith(key())
                 .compact();
     }
     // Getting Username from JWT Token
     public String getUsernameFromJwtToken(String token) {
-        return Jwts.parser()
-                .verifyWith((SecretKey) key())
-                .build().parseSignedClaims(token)
-                .getPayload().getSubject();
+        return Jwts.parserBuilder()
+                .setSigningKey((SecretKey) key())
+                .build().parseClaimsJws(token)
+                .getBody().getSubject();
     }
     // Generate Signing Key
     public Key key() {
@@ -92,8 +92,8 @@ public class JwtUtils {
     // Validate JWT Token
     public boolean validateJwtToken(String token) {
         try {
-            Jwts.parser().verifyWith((SecretKey) key())
-                    .build().parseSignedClaims(token);
+            Jwts.parserBuilder().setSigningKey((SecretKey) key())
+                    .build().parseClaimsJws(token);
             return true;
         }
         catch(MalformedJwtException e) {
