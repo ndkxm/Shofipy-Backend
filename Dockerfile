@@ -1,4 +1,4 @@
-# Stage 1: Build the application using a Maven image
+# Stage 1: Define name AS "build"
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
 COPY pom.xml .
@@ -7,9 +7,8 @@ COPY src /app/src
 RUN mvn clean package -DskipTests
 
 # Stage 2: Create the final runtime image
-# Use a minimal JRE image for the final application
 FROM mcr.microsoft.com/openjdk/jdk:25-ubuntu AS runtime
 WORKDIR /app
-# Copy the JAR file from the builder stage
-COPY --from=builder /app/target/*.jar app.jar
+# FIX: Change --from=builder to --from=build
+COPY --from=build /app/target/*.jar app.jar
 ENTRYPOINT ["java", "-jar", "app.jar"]
