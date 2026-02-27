@@ -1,19 +1,19 @@
-# ---------- Stage 1: Build ----------
-FROM maven:3.9-eclipse-temurin-25 AS build
+# ---- Build stage ----
+FROM eclipse-temurin:25-jdk AS build
 
 WORKDIR /app
 
-COPY pom.xml .
-RUN mvn dependency:go-offline
+COPY . .
 
-COPY src ./src
-RUN mvn clean package -DskipTests
+RUN ./mvnw clean package -DskipTests
 
-# ---------- Stage 2: Runtime ----------
+# ---- Run stage ----
 FROM eclipse-temurin:25-jre
 
 WORKDIR /app
 
 COPY --from=build /app/target/*.jar app.jar
 
-ENTRYPOINT ["java", "-jar", "app.jar"]
+EXPOSE 9090
+
+ENTRYPOINT ["java","-jar","app.jar"]
