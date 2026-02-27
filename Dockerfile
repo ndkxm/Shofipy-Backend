@@ -1,5 +1,5 @@
 # Stage 1: Build the application using a Maven image
-FROM maven:3.9.12-openjdk-25 AS builder
+FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
 COPY pom.xml .
 RUN mvn dependency:go-offline
