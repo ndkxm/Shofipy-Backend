@@ -99,7 +99,6 @@ public class ProductServiceImp implements ProductService {
         List<ProductDTO> productDTOList = productPage.stream()
                 .map(product -> {
                     ProductDTO productDTO = modelMapper.map(product, ProductDTO.class);
-                    productDTO.setImage(constructImage(product.getImage()));
                     return productDTO;
                 }).toList();
         ProductResponse productResponse = new ProductResponse();
@@ -212,9 +211,8 @@ public class ProductServiceImp implements ProductService {
     public ProductDTO updateProductImage(Long productId, MultipartFile file) throws IOException {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product",  "productId", productId));
-
-        String fileName = fileService.uploadImage(path, file);
-        product.setImage(fileName);
+        String imageURL = fileService.uploadImage(file);
+        product.setImage(imageURL);
         productRepository.save(product);
         return modelMapper.map(product, ProductDTO.class);
     }
