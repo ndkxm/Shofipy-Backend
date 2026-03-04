@@ -56,7 +56,10 @@ public class ProductServiceImp implements ProductService {
     private ModelMapper modelMapper;
 
     @Value("${project.image}")
-    String path;
+    private String path;
+
+    @Value("${project.image.baseurl}")
+    private String imageBaseURL;
 
     @Override
     public ProductDTO addProduct(Long categoryId, ProductDTO productDTO) {
@@ -94,7 +97,11 @@ public class ProductServiceImp implements ProductService {
         if(productPage.isEmpty()) throw new APIException("No product found!");
 
         List<ProductDTO> productDTOList = productPage.stream()
-                .map(product -> modelMapper.map(product, ProductDTO.class)).toList();
+                .map(product -> {
+                    ProductDTO productDTO = modelMapper.map(product, ProductDTO.class);
+                    productDTO.setImage(constructImage(product.getImage()));
+                    return productDTO;
+                }).toList();
         ProductResponse productResponse = new ProductResponse();
 
         productResponse.setContent(productDTOList);
@@ -104,7 +111,11 @@ public class ProductServiceImp implements ProductService {
         productResponse.setPageSize(productPage.getSize());
         productResponse.setLastPage(productPage.isLast());
 
-        return productResponse;
+            return productResponse;
+    }
+
+    public String constructImage(String imageName) {
+        return imageBaseURL.endsWith("/") ? imageBaseURL + imageName : imageBaseURL + "/" + imageName;
     }
 
     @Override
