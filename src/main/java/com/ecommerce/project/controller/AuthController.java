@@ -47,7 +47,7 @@ public class AuthController {
     @Autowired
     PasswordEncoder passwordEncoder;
 
-    @PostMapping("/signin")
+    @PostMapping("/login")
     @Operation(description = "Login")
     public ResponseEntity<?> authenticateUser(@Valid @RequestBody LoginRequest loginRequest) {
         Authentication authentication;
@@ -79,7 +79,7 @@ public class AuthController {
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, jwtToken.toString()).body(userInfoResponse);
     }
 
-    @PostMapping("/signup")
+    @PostMapping("/register")
     @Operation(description = "Register")
     public ResponseEntity<?> registerUser(@Valid @RequestBody SignUpRequest signUpRequest) {
         if (userRepository.existsByUsername(signUpRequest.getUsername())) {
@@ -88,6 +88,10 @@ public class AuthController {
 
         if(userRepository.existsByEmail(signUpRequest.getEmail())) {
             return ResponseEntity.badRequest().body(new MessageResponse("Email is already in use!"));
+        }
+
+        if(!signUpRequest.getConfirmPassword().equals(signUpRequest.getPassword())) {
+            return ResponseEntity.badRequest().body(new MessageResponse("Passwords do not match!"));
         }
 
         User user = new User(

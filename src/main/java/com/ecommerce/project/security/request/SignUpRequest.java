@@ -18,6 +18,9 @@ public class SignUpRequest {
     private String password;
 
     @NotBlank
+    private String confirmPassword;
+
+    @NotBlank
     @Email
     private String email;
 
