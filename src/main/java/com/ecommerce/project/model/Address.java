@@ -25,6 +25,9 @@ public class Address {
     private String fullName;
 
     @NotBlank
+    private String phoneNumber;
+
+    @NotBlank
     private String street;
 
     private String state;

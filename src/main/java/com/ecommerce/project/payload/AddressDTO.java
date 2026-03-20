@@ -13,6 +13,7 @@ public class AddressDTO {
     private String fullName;
     private String street;
     private String state;
+    private String phoneNumber;
     private String city;
     private String zipcode;
     private String country;
