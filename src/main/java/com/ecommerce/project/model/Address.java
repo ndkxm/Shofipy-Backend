@@ -27,16 +27,13 @@ public class Address {
     @NotBlank
     private String street;
 
-    @NotBlank
     private String state;
 
     @NotBlank
     private String country;
 
-    @NotBlank
     private String city;
 
-    @NotBlank
     private String zipcode;
 
     @ToString.Exclude
