@@ -22,19 +22,16 @@ public class Address {
     private Long addressId;
 
     @NotBlank
+    private String fullName;
+
+    @NotBlank
     private String street;
 
     @NotBlank
     private String country;
 
     @NotBlank
-    private String buildingName;
-
-    @NotBlank
     private String city;
-
-    @NotBlank
-    private String state;
 
     @NotBlank
     private String zipcode;

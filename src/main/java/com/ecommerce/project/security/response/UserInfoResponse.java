@@ -1,9 +1,13 @@
 package com.ecommerce.project.security.response;
 
+import lombok.Getter;
+import lombok.Setter;
 import lombok.ToString;
 
 import java.util.List;
 
+@Getter
+@Setter
 public class UserInfoResponse {
     private Long id;
 
@@ -25,6 +29,8 @@ public class UserInfoResponse {
         this.username = username;
         this.roles = roles;
     }
+
+    public Long getId() { return id; }
 
     public List<String> getRoles() {
         return roles;
