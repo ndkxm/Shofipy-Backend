@@ -58,7 +58,7 @@ public class JwtUtils {
     public ResponseCookie generateJwtCookies(UserDetailsImp user) {
         String jwtToken = generateJwtTokenFromUsername(user);
         ResponseCookie cookie = ResponseCookie.from(JwtCookies, jwtToken).path("/api")
-                .maxAge(24 * 60 * 60).httpOnly(true).secure(false).build();
+                .maxAge(24 * 60 * 60).httpOnly(true).secure(true).build();
         return cookie;
     }
 
