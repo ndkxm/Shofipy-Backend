@@ -12,6 +12,7 @@ public class AddressDTO {
     private Long addressId;
     private String fullName;
     private String street;
+    private String state;
     private String city;
     private String zipcode;
     private String country;

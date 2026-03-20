@@ -28,6 +28,9 @@ public class Address {
     private String street;
 
     @NotBlank
+    private String state;
+
+    @NotBlank
     private String country;
 
     @NotBlank
