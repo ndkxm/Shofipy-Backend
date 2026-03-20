@@ -10,10 +10,9 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class AddressDTO {
     private Long addressId;
+    private String fullName;
     private String street;
-    private String buildingName;
     private String city;
-    private String state;
     private String zipcode;
     private String country;
 

@@ -68,10 +68,9 @@ public class AddressServiceImp implements AddressService {
         Address addressFromDB = addressRepository.findById(addressId)
                 .orElseThrow(() -> new ResourceNotFoundException("Address", "addressId", addressId));
         addressFromDB.setCity(addressDTO.getCity());
+        addressFromDB.setFullName(addressDTO.getFullName());
         addressFromDB.setStreet(addressDTO.getStreet());
-        addressFromDB.setState(addressDTO.getState());
         addressFromDB.setZipcode(addressDTO.getZipcode());
-        addressFromDB.setBuildingName(addressDTO.getBuildingName());
         addressFromDB.setCountry(addressDTO.getCountry());
 
         Address updateAddress = addressRepository.save(addressFromDB);
