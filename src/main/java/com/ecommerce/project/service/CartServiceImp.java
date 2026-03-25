@@ -185,7 +185,7 @@ public class CartServiceImp implements CartService {
             throw new ResourceNotFoundException("Product", "productId", productId);
         }
 
-        cart.setTotalPrice(cart.getTotalPrice() - (cartItem.getPrice() * productId));
+        cart.setTotalPrice(cart.getTotalPrice() - (cartItem.getPrice() * cartItem.getQuantity()));
 
         cartItemRepository.deleteCartItemByCartIdAndProductId(cartId, productId);
 
