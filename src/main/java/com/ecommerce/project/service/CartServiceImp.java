@@ -66,13 +66,13 @@ public class CartServiceImp implements CartService {
         cartItem.setCart(cart);
         cartItem.setQuantity(quantity);
         cartItem.setDiscount(product.getDiscount());
-        cartItem.setPrice(product.getPrice());
+        cartItem.setPrice(product.getSpecialPrice());
 
         cartItemRepository.save(cartItem);
 
         product.setQuantity(product.getQuantity() - quantity);
 
-        cart.setTotalPrice(cart.getTotalPrice() + (product.getSpecialPrice() * quantity));
+        cart.setTotalPrice(cart.getTotalPrice() + (cartItem.getPrice() * quantity));
 
         CartDTO cartDTO = modelMapper.map(cart, CartDTO.class);
 
