@@ -14,6 +14,7 @@ import com.ecommerce.project.utils.AuthUtils;
 import jakarta.transaction.Transactional;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -106,7 +107,7 @@ public class CartServiceImp implements CartService {
     public CartDTO getUserCart(String email) {
         Cart cart = cartRepository.findCartByEmail(email);
         if(cart == null) {
-            throw new ResourceNotFoundException("Cart", "email", email);
+            return null;
         }
         CartDTO cartDTO = modelMapper.map(cart, CartDTO.class);
         List<ProductDTO> productDTOList = cart.getCartItems().stream().map(
@@ -116,7 +117,7 @@ public class CartServiceImp implements CartService {
                 }
         ).toList();
         cartDTO.setProducts(productDTOList);
-        return null;
+        return cartDTO;
     }
 
     @Transactional
