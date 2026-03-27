@@ -8,6 +8,7 @@ import java.util.List;
 
 public interface CartService {
     public CartDTO addProductToCart(Long productId, Long quantity);
+    public CartDTO addProductToCartUnauthenticated(Long productId, Long quantity);
     public List<CartDTO> getAllCarts();
     public CartDTO getUserCart(String email);
     @Transactional

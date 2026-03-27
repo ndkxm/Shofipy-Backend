@@ -25,8 +25,14 @@ public class CartController {
     @PostMapping("cart/products/{productId}/quantity/{quantity}")
     @Operation(description = "Add Product To Cart")
     public ResponseEntity<CartDTO> addProductToCart(@PathVariable Long productId,
-                                           @PathVariable Long quantity) {
-        CartDTO cartDTO = cartService.addProductToCart(productId, quantity);
+            @PathVariable Long quantity) {
+        CartDTO cartDTO;
+                if (authUtils.loggedInUser() != null) {
+                cartDTO  = cartService.addProductToCart(productId, quantity);
+        }
+        else {
+                cartDTO = cartService.addProductToCartUnauthenticated(productId, quantity);
+        }
         return new ResponseEntity<>(cartDTO, HttpStatus.CREATED);
     }
 
@@ -49,8 +55,8 @@ public class CartController {
 
     @PutMapping("/carts/products/{productId}/quantity/{operation}")
     @Operation(description = "Update Product's Quantity In Cart")
-    public ResponseEntity<CartDTO> updateProductQuantityInCart(@PathVariable Long productId
-                                                            , @PathVariable String operation) {
+    public ResponseEntity<CartDTO> updateProductQuantityInCart(@PathVariable Long productId,
+            @PathVariable String operation) {
         CartDTO cartDTO = cartService.updateProductQuantity(productId,
                 (long) (operation.equalsIgnoreCase("delete") ? -1 : 1));
         return new ResponseEntity<CartDTO>(cartDTO, HttpStatus.OK);
@@ -63,4 +69,3 @@ public class CartController {
         return new ResponseEntity<>(deleteProduct, HttpStatus.OK);
     }
 }
-

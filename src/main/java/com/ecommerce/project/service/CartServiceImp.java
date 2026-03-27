@@ -88,6 +88,53 @@ public class CartServiceImp implements CartService {
     }
 
     @Override
+    public CartDTO addProductToCartUnauthenticated(Long productId, Long quantity) {
+
+        // Retrieve product's info
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product", "productId", productId));
+        CartItem cartItem = cartItemRepository.findCartItemByProductIdAndCartId(cart.getCartId(), productId);
+
+        // Perform Validation
+        if (cartItem != null) {
+            throw new APIException("Product already exists");
+        }
+
+        if (product.getQuantity() == 0) {
+            throw new APIException("Product is not available");
+        }
+
+        if (product.getQuantity() < quantity) {
+            throw new APIException("Please make an order of " + product.getProductName()
+                    + "less than or equal to the quantity: " + product.getQuantity());
+        }
+        cartItem = new CartItem();
+        cartItem.setProduct(product);
+        cartItem.setCart(cart);
+        cartItem.setQuantity(quantity);
+        cartItem.setDiscount(product.getDiscount());
+        cartItem.setPrice(product.getSpecialPrice());
+
+        cartItemRepository.save(cartItem);
+
+        product.setQuantity(product.getQuantity() - quantity);
+
+        cart.setTotalPrice(cart.getTotalPrice() + (cartItem.getPrice() * quantity));
+        cartRepository.save(cart);
+
+        CartDTO cartDTO = modelMapper.map(cart, CartDTO.class);
+
+        List<CartItem> cartItems = cart.getCartItems();
+        Stream<ProductDTO> productDTOStream = cartItems.stream().map(item -> {
+            ProductDTO map = modelMapper.map(item.getProduct(), ProductDTO.class);
+            map.setQuantity(item.getQuantity());
+            return map;
+        });
+        cartDTO.setProducts(productDTOStream.toList());
+        return cartDTO;
+    }
+
+    @Override
     public List<CartDTO> getAllCarts() {
         List<Cart> carts = cartRepository.findAll();
         List<CartDTO> cartDTOList = carts.stream().map(cart -> {
