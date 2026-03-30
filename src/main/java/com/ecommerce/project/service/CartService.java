@@ -1,5 +1,6 @@
 package com.ecommerce.project.service;
 
+import com.ecommerce.project.model.Product;
 import com.ecommerce.project.payload.CartDTO;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
@@ -16,4 +17,5 @@ public interface CartService {
     @Transactional
     public String deleteProduct(Long cartId, Long productId);
     void updateProductInCart(Long cartId, Long productId);
+    void mergeCart(Long cartId, Product[] productList);
 }

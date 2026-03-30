@@ -18,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 @Service
@@ -89,49 +90,7 @@ public class CartServiceImp implements CartService {
 
     @Override
     public CartDTO addProductToCartUnauthenticated(Long productId, Long quantity) {
-
-        // Retrieve product's info
-        Product product = productRepository.findById(productId)
-                .orElseThrow(() -> new ResourceNotFoundException("Product", "productId", productId));
-        CartItem cartItem = cartItemRepository.findCartItemByProductIdAndCartId(cart.getCartId(), productId);
-
-        // Perform Validation
-        if (cartItem != null) {
-            throw new APIException("Product already exists");
-        }
-
-        if (product.getQuantity() == 0) {
-            throw new APIException("Product is not available");
-        }
-
-        if (product.getQuantity() < quantity) {
-            throw new APIException("Please make an order of " + product.getProductName()
-                    + "less than or equal to the quantity: " + product.getQuantity());
-        }
-        cartItem = new CartItem();
-        cartItem.setProduct(product);
-        cartItem.setCart(cart);
-        cartItem.setQuantity(quantity);
-        cartItem.setDiscount(product.getDiscount());
-        cartItem.setPrice(product.getSpecialPrice());
-
-        cartItemRepository.save(cartItem);
-
-        product.setQuantity(product.getQuantity() - quantity);
-
-        cart.setTotalPrice(cart.getTotalPrice() + (cartItem.getPrice() * quantity));
-        cartRepository.save(cart);
-
-        CartDTO cartDTO = modelMapper.map(cart, CartDTO.class);
-
-        List<CartItem> cartItems = cart.getCartItems();
-        Stream<ProductDTO> productDTOStream = cartItems.stream().map(item -> {
-            ProductDTO map = modelMapper.map(item.getProduct(), ProductDTO.class);
-            map.setQuantity(item.getQuantity());
-            return map;
-        });
-        cartDTO.setProducts(productDTOStream.toList());
-        return cartDTO;
+        return null;
     }
 
     @Override
@@ -255,6 +214,46 @@ public class CartServiceImp implements CartService {
         double cartPrice = cart.getTotalPrice() - (cartItem.getPrice() * cartItem.getQuantity());
         cartItem.setPrice(product.getSpecialPrice() * cartItem.getQuantity());
         cart.setTotalPrice(cartPrice + cartItem.getPrice());
+    }
+
+    @Override
+    @Transactional
+    public void mergeCart(Long cartId, Product[] productList) {
+
+        Cart userCart = cartRepository.findById(cartId)
+                .orElseThrow(() -> new RuntimeException("Cart not found"));
+
+        for (Product product : productList) {
+
+            Product dbProduct = productRepository.findById(product.getProductId())
+                    .orElseThrow(() -> new RuntimeException("Product not found"));
+
+            Optional<CartItem> existingItem =
+                    Optional.ofNullable(cartItemRepository.findCartItemByProductIdAndCartId(cartId, product.getProductId()));
+
+            if (existingItem.isPresent()) {
+                continue;
+            } else {
+                CartItem newItem = new CartItem();
+                newItem.setCart(userCart);
+                newItem.setProduct(dbProduct);
+                newItem.setQuantity(product.getQuantity());
+                newItem.setPrice(dbProduct.getSpecialPrice());
+                cartItemRepository.save(newItem);
+            }
+
+            // update stock
+            dbProduct.setQuantity(dbProduct.getQuantity() - product.getQuantity());
+            productRepository.save(dbProduct);
+        }
+
+        // recalc total
+         double total = userCart.getCartItems().stream()
+                .mapToDouble(i -> i.getPrice() * i.getQuantity())
+                .sum();
+
+        userCart.setTotalPrice(total);
+        cartRepository.save(userCart);
     }
 
     private Cart createCart() {
