@@ -218,7 +218,7 @@ public class CartServiceImp implements CartService {
 
     @Override
     @Transactional
-    public void mergeCart(Long cartId, Product[] productList) {
+    public void mergeCart(Long cartId, List<Product> productList) {
 
         Cart userCart = cartRepository.findById(cartId)
                 .orElseThrow(() -> new RuntimeException("Cart not found"));

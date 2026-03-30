@@ -17,5 +17,5 @@ public interface CartService {
     @Transactional
     public String deleteProduct(Long cartId, Long productId);
     void updateProductInCart(Long cartId, Long productId);
-    void mergeCart(Long cartId, Product[] productList);
+    void mergeCart(Long cartId, List<Product> productList);
 }

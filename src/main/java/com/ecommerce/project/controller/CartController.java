@@ -1,6 +1,7 @@
 package com.ecommerce.project.controller;
 
 import com.ecommerce.project.model.Cart;
+import com.ecommerce.project.model.Product;
 import com.ecommerce.project.payload.CartDTO;
 import com.ecommerce.project.service.CartService;
 import com.ecommerce.project.utils.AuthUtils;
@@ -60,6 +61,11 @@ public class CartController {
         CartDTO cartDTO = cartService.updateProductQuantity(productId,
                 (long) (operation.equalsIgnoreCase("delete") ? -1 : 1));
         return new ResponseEntity<CartDTO>(cartDTO, HttpStatus.OK);
+    }
+
+    @PostMapping("/carts/{cartId}/merge")
+    public void mergeGuestCart(@PathVariable Long cartId, @RequestBody List<Product> productList) {
+        cartService.mergeCart(cartId, productList);
     }
 
     @DeleteMapping("carts/{cartId}/products/{productId}")
