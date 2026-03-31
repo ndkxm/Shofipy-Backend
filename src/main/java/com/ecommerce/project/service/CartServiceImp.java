@@ -238,6 +238,7 @@ public class CartServiceImp implements CartService {
                 newItem.setCart(userCart);
                 newItem.setProduct(dbProduct);
                 newItem.setQuantity(product.getQuantity());
+                newItem.setDiscount(dbProduct.getDiscount());
                 newItem.setPrice(dbProduct.getSpecialPrice());
                 cartItemRepository.save(newItem);
             }
