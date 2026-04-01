@@ -127,7 +127,7 @@ public class CartServiceImp implements CartService {
 
     @Transactional
     @Override
-    public CartDTO updateProductQuantity(Long productId, Long quantity) {
+    public CartDTO updateProductQuantity(Long productId, Long quantity, Long operation) {
         Cart cart = cartRepository.findCartByEmail(authUtils.loggedInUserEmail());
         if (cart == null) {
             throw new ResourceNotFoundException("Cart", "email", authUtils.loggedInUserEmail());
@@ -159,9 +159,14 @@ public class CartServiceImp implements CartService {
             deleteProduct(cart.getCartId(), productId);
         } else {
             cartItem.setPrice(product.getSpecialPrice());
-            cartItem.setQuantity(quantity + cartItem.getQuantity());
+            if (operation == 1) {
+                cartItem.setQuantity(quantity + cartItem.getQuantity());
+            }
+            else {
+                cartItem.setQuantity(cartItem.getQuantity() - quantity);
+            }
             cartItem.setDiscount(product.getDiscount());
-            cart.setTotalPrice(cart.getTotalPrice() + (cartItem.getPrice() * quantity));
+            cart.setTotalPrice(cart.getTotalPrice() + (cartItem.getPrice() * cartItem.getQuantity()));
             cartRepository.save(cart);
         }
         CartItem updatedCartItem = cartItemRepository.save(cartItem);
@@ -177,7 +182,7 @@ public class CartServiceImp implements CartService {
                     return map;
                 });
         cartDTO.setProducts(productDTOStream.toList());
-        return null;
+        return cartDTO;
     }
 
     @Transactional
@@ -228,8 +233,8 @@ public class CartServiceImp implements CartService {
             Product dbProduct = productRepository.findById(product.getProductId())
                     .orElseThrow(() -> new RuntimeException("Product not found"));
 
-            Optional<CartItem> existingItem =
-                    Optional.ofNullable(cartItemRepository.findCartItemByProductIdAndCartId(cartId, product.getProductId()));
+            Optional<CartItem> existingItem = Optional
+                    .ofNullable(cartItemRepository.findCartItemByProductIdAndCartId(cartId, product.getProductId()));
 
             if (existingItem.isPresent()) {
                 continue;
@@ -249,7 +254,7 @@ public class CartServiceImp implements CartService {
         }
 
         // recalc total
-         double total = userCart.getCartItems().stream()
+        double total = userCart.getCartItems().stream()
                 .mapToDouble(i -> i.getPrice() * i.getQuantity())
                 .sum();
 

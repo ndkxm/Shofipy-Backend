@@ -13,9 +13,9 @@ public interface CartService {
     public List<CartDTO> getAllCarts();
     public CartDTO getUserCart(String email);
     @Transactional
-    public CartDTO updateProductQuantity(Long productId, Long quantity);
+    public CartDTO updateProductQuantity(Long productId, Long quantity, Long operation);
     @Transactional
     public String deleteProduct(Long cartId, Long productId);
-    void updateProductInCart(Long cartId, Long productId);
-    void mergeCart(Long cartId, List<Product> productList);
+    public void updateProductInCart(Long cartId, Long productId);
+    public void mergeCart(Long cartId, List<Product> productList);
 }
