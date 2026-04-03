@@ -71,8 +71,6 @@ public class CartServiceImp implements CartService {
 
         cartItemRepository.save(cartItem);
 
-        product.setQuantity(product.getQuantity() - quantity);
-
         cart.setTotalPrice(cart.getTotalPrice() + (cartItem.getPrice() * quantity));
         cartRepository.save(cart);
 
@@ -88,10 +86,6 @@ public class CartServiceImp implements CartService {
         return cartDTO;
     }
 
-    @Override
-    public CartDTO addProductToCartUnauthenticated(Long productId, Long quantity) {
-        return null;
-    }
 
     @Override
     public List<CartDTO> getAllCarts() {
@@ -162,8 +156,8 @@ public class CartServiceImp implements CartService {
             cartItem.setDiscount(product.getDiscount());
             cart.setTotalPrice(cart.getTotalPrice() + (cartItem.getPrice() * quantity));
             cartRepository.save(cart);
+            cartItemRepository.save(cartItem);
         }
-        cartItemRepository.save(cartItem);
 
         CartDTO cartDTO = modelMapper.map(cart, CartDTO.class);
         Stream<ProductDTO> productDTOStream = cart.getCartItems().stream().map(
