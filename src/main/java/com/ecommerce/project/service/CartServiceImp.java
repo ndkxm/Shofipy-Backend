@@ -127,7 +127,7 @@ public class CartServiceImp implements CartService {
 
     @Transactional
     @Override
-    public CartDTO updateProductQuantity(Long productId, Long quantity, Long operation) {
+    public CartDTO updateProductQuantity(Long productId, Long quantity) {
         Cart cart = cartRepository.findCartByEmail(authUtils.loggedInUserEmail());
         if (cart == null) {
             throw new ResourceNotFoundException("Cart", "email", authUtils.loggedInUserEmail());
@@ -159,12 +159,7 @@ public class CartServiceImp implements CartService {
             deleteProduct(cart.getCartId(), productId);
         } else {
             cartItem.setPrice(product.getSpecialPrice());
-            if (operation == 1) {
-                cartItem.setQuantity(quantity + cartItem.getQuantity());
-            }
-            else {
-                cartItem.setQuantity(cartItem.getQuantity() - quantity);
-            }
+            cartItem.setQuantity(quantity + cartItem.getQuantity());
             cartItem.setDiscount(product.getDiscount());
             cart.setTotalPrice(cart.getTotalPrice() + (cartItem.getPrice() * cartItem.getQuantity()));
             cartRepository.save(cart);

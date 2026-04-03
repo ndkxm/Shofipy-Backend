@@ -13,7 +13,7 @@ public interface CartService {
     public List<CartDTO> getAllCarts();
     public CartDTO getUserCart(String email);
     @Transactional
-    public CartDTO updateProductQuantity(Long productId, Long quantity, Long operation);
+    public CartDTO updateProductQuantity(Long productId, Long quantity);
     @Transactional
     public String deleteProduct(Long cartId, Long productId);
     public void updateProductInCart(Long cartId, Long productId);
