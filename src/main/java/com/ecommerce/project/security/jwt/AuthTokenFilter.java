@@ -18,6 +18,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Arrays;
 
 @Component
 public class AuthTokenFilter extends OncePerRequestFilter {
@@ -34,8 +35,11 @@ public class AuthTokenFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         log.debug("AuthTokenFilter called for URI: {}", request.getRequestURI());
+
         try {
             String jwt = parseJWT(request);
+            log.info("Cookies: {}", Arrays.toString(request.getCookies()));
+            log.info("JWT: {}", jwt);
             if(jwt != null && jwtUtils.validateJwtToken(jwt)) {
                 String username =  jwtUtils.getUsernameFromJwtToken(jwt);
                 UserDetails userDetails = (UserDetailsImp) userDetailsService.loadUserByUsername(username);

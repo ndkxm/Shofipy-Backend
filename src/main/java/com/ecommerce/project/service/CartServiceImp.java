@@ -135,7 +135,6 @@ public class CartServiceImp implements CartService {
 
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "productId", productId));
-
         if (product.getQuantity() == 0) {
             throw new APIException("Product is not available");
         }
@@ -150,7 +149,7 @@ public class CartServiceImp implements CartService {
             throw new APIException("Product is not in the cart");
         }
 
-        Long newQuantity = cartItem.getQuantity() + quantity;
+        long newQuantity = cartItem.getQuantity() + quantity;
         if (newQuantity < 0) {
             throw new APIException("Quantity cannot be negative");
         }
@@ -159,17 +158,14 @@ public class CartServiceImp implements CartService {
             deleteProduct(cart.getCartId(), productId);
         } else {
             cartItem.setPrice(product.getSpecialPrice());
-            cartItem.setQuantity(quantity + cartItem.getQuantity());
+            cartItem.setQuantity(newQuantity);
             cartItem.setDiscount(product.getDiscount());
-            cart.setTotalPrice(cart.getTotalPrice() + (cartItem.getPrice() * cartItem.getQuantity()));
+            cart.setTotalPrice(cart.getTotalPrice() + (cartItem.getPrice() * quantity));
             cartRepository.save(cart);
         }
-        CartItem updatedCartItem = cartItemRepository.save(cartItem);
+        cartItemRepository.save(cartItem);
 
-        if (updatedCartItem.getQuantity() == 0) {
-            cartItemRepository.deleteById(updatedCartItem.getCartItemId());
-        }
-        CartDTO cartDTO = modelMapper.map(updatedCartItem, CartDTO.class);
+        CartDTO cartDTO = modelMapper.map(cart, CartDTO.class);
         Stream<ProductDTO> productDTOStream = cart.getCartItems().stream().map(
                 item -> {
                     ProductDTO map = modelMapper.map(item.getProduct(), ProductDTO.class);
@@ -218,10 +214,12 @@ public class CartServiceImp implements CartService {
 
     @Override
     @Transactional
-    public void mergeCart(Long cartId, List<Product> productList) {
+    public void mergeCart(Long userId, List<Product> productList) {
 
-        Cart userCart = cartRepository.findById(cartId)
-                .orElseThrow(() -> new RuntimeException("Cart not found"));
+        Cart userCart = cartRepository.findCartByUserId(userId);
+        if (userCart == null) {
+            throw new ResourceNotFoundException("Cart", "userId", userId);
+        }
 
         for (Product product : productList) {
 
@@ -229,7 +227,8 @@ public class CartServiceImp implements CartService {
                     .orElseThrow(() -> new RuntimeException("Product not found"));
 
             Optional<CartItem> existingItem = Optional
-                    .ofNullable(cartItemRepository.findCartItemByProductIdAndCartId(cartId, product.getProductId()));
+                    .ofNullable(cartItemRepository.findCartItemByProductIdAndCartId(userCart.getCartId(),
+                            product.getProductId()));
 
             if (existingItem.isPresent()) {
                 continue;
