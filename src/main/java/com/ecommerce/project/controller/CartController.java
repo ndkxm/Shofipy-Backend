@@ -27,11 +27,9 @@ public class CartController {
     @Operation(description = "Add Product To Cart")
     public ResponseEntity<CartDTO> addProductToCart(@PathVariable Long productId,
             @PathVariable Long quantity) {
-        CartDTO cartDTO;
+        CartDTO cartDTO = null;
         if (authUtils.loggedInUser() != null) {
             cartDTO = cartService.addProductToCart(productId, quantity);
-        } else {
-            cartDTO = cartService.addProductToCartUnauthenticated(productId, quantity);
         }
         return new ResponseEntity<>(cartDTO, HttpStatus.CREATED);
     }
