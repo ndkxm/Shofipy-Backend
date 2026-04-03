@@ -59,9 +59,9 @@ public class CartController {
         return ResponseEntity.ok(cartDTO);
     }
 
-    @PostMapping("/carts/{userId}/merge")
-    public void mergeGuestCart(@PathVariable Long userId, @RequestBody List<Product> productList) {
-
+    @PostMapping("/carts/merge")
+    public void mergeGuestCart(@RequestBody List<Product> productList) {
+        Long userId = authUtils.loggedInUser().getUserId();
         cartService.mergeCart(userId, productList);
     }
 
