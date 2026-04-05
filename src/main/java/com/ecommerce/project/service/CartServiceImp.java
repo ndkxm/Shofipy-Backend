@@ -39,6 +39,7 @@ public class CartServiceImp implements CartService {
     @Autowired
     ModelMapper modelMapper;
 
+    @Transactional
     @Override
     public CartDTO addProductToCart(Long productId, Long quantity) {
         // Check if Logged-in user has cart already?
@@ -154,7 +155,8 @@ public class CartServiceImp implements CartService {
             cartItem.setPrice(product.getSpecialPrice());
             cartItem.setQuantity(newQuantity);
             cartItem.setDiscount(product.getDiscount());
-            cart.setTotalPrice(cart.getTotalPrice() + (cartItem.getPrice() * quantity));
+            double total = cart.getCartItems().stream().mapToDouble(i -> i.getPrice() * i.getQuantity()).sum();
+            cart.setTotalPrice(total);
             cartRepository.save(cart);
             cartItemRepository.save(cartItem);
         }
@@ -163,7 +165,7 @@ public class CartServiceImp implements CartService {
         Stream<ProductDTO> productDTOStream = cart.getCartItems().stream().map(
                 item -> {
                     ProductDTO map = modelMapper.map(item.getProduct(), ProductDTO.class);
-                    item.getProduct().setQuantity(item.getQuantity());
+                    map.setQuantity(item.getQuantity());
                     return map;
                 });
         cartDTO.setProducts(productDTOStream.toList());
@@ -181,9 +183,10 @@ public class CartServiceImp implements CartService {
             throw new ResourceNotFoundException("Product", "productId", productId);
         }
 
-        cart.setTotalPrice(cart.getTotalPrice() - (cartItem.getPrice() * cartItem.getQuantity()));
-
         cartItemRepository.deleteCartItemByCartIdAndProductId(cartId, productId);
+
+        double total = cart.getCartItems().stream().mapToDouble(i -> i.getPrice() * i.getQuantity()).sum();
+        cart.setTotalPrice(total);
 
         return "Product " + productId + " has been deleted";
     }
@@ -204,7 +207,10 @@ public class CartServiceImp implements CartService {
         double cartPrice = cart.getTotalPrice() - (cartItem.getPrice() * cartItem.getQuantity());
         cartItem.setPrice(product.getSpecialPrice() * cartItem.getQuantity());
         cart.setTotalPrice(cartPrice + cartItem.getPrice());
-    }
+
+        cartItemRepository.save(cartItem);
+        cartRepository.save(cart);
+    }   
 
     @Override
     @Transactional
@@ -237,7 +243,6 @@ public class CartServiceImp implements CartService {
             }
 
             // update stock
-            dbProduct.setQuantity(dbProduct.getQuantity() - product.getQuantity());
             productRepository.save(dbProduct);
         }
 

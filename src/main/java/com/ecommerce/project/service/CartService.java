@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 public interface CartService {
+    @Transactional
     public CartDTO addProductToCart(Long productId, Long quantity);
     public List<CartDTO> getAllCarts();
     public CartDTO getUserCart(String email);
