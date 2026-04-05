@@ -24,6 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class ProductServiceImp implements ProductService {
@@ -117,6 +118,14 @@ public class ProductServiceImp implements ProductService {
         productResponse.setLastPage(productPage.isLast());
 
             return productResponse;
+    }
+
+
+    @Override
+    public ProductDTO getProduct(Long productId) {
+        Optional<Product> product = productRepository.findById(productId);
+        ProductDTO productDTO = modelMapper.map(product, ProductDTO.class);
+        return productDTO;
     }
 
     public String constructImage(String imageName) {

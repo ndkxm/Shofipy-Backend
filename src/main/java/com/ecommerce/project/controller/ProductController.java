@@ -40,6 +40,15 @@ public class ProductController {
         return new ResponseEntity<>(productResponse, HttpStatus.OK);
     }
 
+
+    @GetMapping("/public/products/{productId}")
+    @Operation(description = "Get product with ID")
+    public ResponseEntity<ProductDTO> getProduct(@PathVariable Long productId) {
+        ProductDTO product = productService.getProduct(productId);
+        return new ResponseEntity<ProductDTO>(product, HttpStatus.OK);
+    }
+
+
     @GetMapping("/public/categories/{categoryId}/products")
     @Operation(description = "Get All Product By CategoryID")
     public ResponseEntity<ProductResponse> getAllProductsByCategoryId(
