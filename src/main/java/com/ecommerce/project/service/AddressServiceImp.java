@@ -90,7 +90,6 @@ public class AddressServiceImp implements AddressService {
         User user =  addressFromDB.getUser();
         user.getAddress().removeIf(address -> address.getAddressId().equals(addressId));
         userRepository.save(user);
-        addressRepository.delete(addressFromDB);
         return "Address has been deleted";
     }
 }

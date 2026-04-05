@@ -57,7 +57,7 @@ public class User {
 
     @Getter
     @Setter
-    @OneToMany(mappedBy = "user", fetch = FetchType.EAGER, cascade = {CascadeType.MERGE, CascadeType.PERSIST})
+    @OneToMany(mappedBy = "user", fetch = FetchType.EAGER, cascade = {CascadeType.MERGE, CascadeType.PERSIST}, orphanRemoval = true)
     private List<Address> address = new ArrayList<>();
 
     @ToString.Exclude
