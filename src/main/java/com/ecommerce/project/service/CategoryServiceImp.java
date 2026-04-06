@@ -7,6 +7,9 @@ import com.ecommerce.project.payload.CategoryDTO;
 import com.ecommerce.project.payload.CategoryResponse;
 import com.ecommerce.project.repositories.CategoryRepository;
 import com.ecommerce.project.service.CategoryService;
+import jakarta.transaction.Transactional;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -16,10 +19,14 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 public class CategoryServiceImp implements CategoryService {
@@ -84,5 +91,50 @@ public class CategoryServiceImp implements CategoryService {
         categoryDTO.setCategoryId(categoryFromDB.getCategoryId());
         categoryRepository.save(categoryFromDB);
         return categoryDTO;
+    }
+
+    @Transactional
+    public List<CategoryDTO> createCategories(List<CategoryDTO> categoryDTOs) {
+        List<Category> categoriesToSave = new ArrayList<>();
+
+        for (CategoryDTO dto : categoryDTOs) {
+            Category existing = categoryRepository.findByCategoryName(dto.getCategoryName());
+            if (existing == null) {
+                Category category = modelMapper.map(dto, Category.class);
+                categoriesToSave.add(category);
+            }
+        }
+
+        List<Category> savedCategories = categoryRepository.saveAll(categoriesToSave);
+
+        return savedCategories.stream()
+                .map(cat -> modelMapper.map(cat, CategoryDTO.class))
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<CategoryDTO> importCategoriesFromExcel(MultipartFile file) {
+        List<CategoryDTO> categoryDTOs = new ArrayList<>();
+
+        try (InputStream is = file.getInputStream();
+             Workbook workbook = new XSSFWorkbook(is)) {
+
+            Sheet sheet = workbook.getSheetAt(1);
+
+            for (Row row : sheet) {
+                if (row.getRowNum() == 0) continue;
+
+                Cell cell = row.getCell(0);
+                if (cell != null && cell.getCellType() == CellType.STRING) {
+                    String catName = cell.getStringCellValue().trim();
+                    if (!catName.isEmpty()) {
+                        categoryDTOs.add(new CategoryDTO(catName));
+                    }
+                }
+            }
+        } catch (IOException e) {
+            throw new APIException("Lỗi khi đọc file Excel: " + e.getMessage());
+        }
+        return this.createCategories(categoryDTOs);
     }
 }
