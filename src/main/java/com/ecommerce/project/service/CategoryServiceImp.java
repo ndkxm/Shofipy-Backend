@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import com.monitorjbl.xlsx.StreamingReader;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -112,29 +113,31 @@ public class CategoryServiceImp implements CategoryService {
                 .collect(Collectors.toList());
     }
 
-    @Override
-    public List<CategoryDTO> importCategoriesFromExcel(MultipartFile file) {
-        List<CategoryDTO> categoryDTOs = new ArrayList<>();
 
-        try (InputStream is = file.getInputStream();
-             Workbook workbook = new XSSFWorkbook(is)) {
+@Override
+public List<CategoryDTO> importCategoriesFromExcel(MultipartFile file) {
+    List<CategoryDTO> categoryDTOs = new ArrayList<>();
 
-            Sheet sheet = workbook.getSheetAt(1);
+    try (InputStream is = file.getInputStream();
+         Workbook workbook = StreamingReader.builder()
+                 .rowCacheSize(100)
+                 .bufferSize(4096)
+                 .open(is)) {
 
-            for (Row row : sheet) {
-                if (row.getRowNum() == 0) continue;
-
-                Cell cell = row.getCell(0);
-                if (cell != null && cell.getCellType() == CellType.STRING) {
-                    String catName = cell.getStringCellValue().trim();
-                    if (!catName.isEmpty()) {
-                        categoryDTOs.add(new CategoryDTO(catName));
-                    }
+        Sheet sheet = workbook.getSheetAt(0);
+        for (Row row : sheet) {
+            if (row.getRowNum() == 0) continue;
+            Cell cell = row.getCell(0);
+            if (cell != null) {
+                String catName = cell.getStringCellValue().trim();
+                if (!catName.isEmpty()) {
+                    categoryDTOs.add(new CategoryDTO(catName));
                 }
             }
-        } catch (IOException e) {
-            throw new APIException("Lỗi khi đọc file Excel: " + e.getMessage());
         }
-        return this.createCategories(categoryDTOs);
+    } catch (Exception e) {
+        throw new APIException("Lỗi đọc Excel Streaming: " + e.getMessage());
     }
+    return this.createCategories(categoryDTOs);
+}
 }
