@@ -22,6 +22,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import com.monitorjbl.xlsx.StreamingReader;
+import org.dhatim.fastexcel.reader.ReadableWorkbook;
+import org.dhatim.fastexcel.reader.Row;
+import org.dhatim.fastexcel.reader.Sheet;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -113,31 +116,26 @@ public class CategoryServiceImp implements CategoryService {
                 .collect(Collectors.toList());
     }
 
-
 @Override
 public List<CategoryDTO> importCategoriesFromExcel(MultipartFile file) {
     List<CategoryDTO> categoryDTOs = new ArrayList<>();
 
     try (InputStream is = file.getInputStream();
-         Workbook workbook = StreamingReader.builder()
-                 .rowCacheSize(100)
-                 .bufferSize(4096)
-                 .open(is)) {
-
-        Sheet sheet = workbook.getSheetAt(0);
-        for (Row row : sheet) {
-            if (row.getRowNum() == 0) continue;
-            Cell cell = row.getCell(0);
-            if (cell != null) {
-                String catName = cell.getStringCellValue().trim();
-                if (!catName.isEmpty()) {
-                    categoryDTOs.add(new CategoryDTO(catName));
-                }
+         ReadableWorkbook wb = new ReadableWorkbook(is)) {
+        
+        Sheet sheet = wb.getFirstSheet();
+        // Dùng Stream API để đọc cực nhanh và tốn ít RAM
+        sheet.openStream().skip(1).forEach(row -> {
+            String catName = row.getCellText(0).trim();
+            if (!catName.isEmpty()) {
+                categoryDTOs.add(new CategoryDTO(catName));
             }
-        }
+        });
+        
     } catch (Exception e) {
-        throw new APIException("Lỗi đọc Excel Streaming: " + e.getMessage());
+        throw new APIException("Lỗi đọc Excel với FastExcel: " + e.getMessage());
     }
+    
     return this.createCategories(categoryDTOs);
 }
 }
