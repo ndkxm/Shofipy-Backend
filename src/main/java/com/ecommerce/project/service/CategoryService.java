@@ -14,5 +14,4 @@ public interface CategoryService {
     public CategoryDTO createCategory(CategoryDTO categoryDTO);
     public String deleteCategory(Long categoryId);
     public CategoryDTO updateCategory(Long categoryId, CategoryDTO categoryDTO);
-    public List<CategoryDTO> importCategoriesFromExcel(MultipartFile file);
 }

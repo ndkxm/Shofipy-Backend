@@ -96,46 +96,4 @@ public class CategoryServiceImp implements CategoryService {
         categoryRepository.save(categoryFromDB);
         return categoryDTO;
     }
-
-    @Transactional
-    public List<CategoryDTO> createCategories(List<CategoryDTO> categoryDTOs) {
-        List<Category> categoriesToSave = new ArrayList<>();
-
-        for (CategoryDTO dto : categoryDTOs) {
-            Category existing = categoryRepository.findByCategoryName(dto.getCategoryName());
-            if (existing == null) {
-                Category category = modelMapper.map(dto, Category.class);
-                categoriesToSave.add(category);
-            }
-        }
-
-        List<Category> savedCategories = categoryRepository.saveAll(categoriesToSave);
-
-        return savedCategories.stream()
-                .map(cat -> modelMapper.map(cat, CategoryDTO.class))
-                .collect(Collectors.toList());
-    }
-
-@Override
-public List<CategoryDTO> importCategoriesFromExcel(MultipartFile file) {
-    List<CategoryDTO> categoryDTOs = new ArrayList<>();
-
-    try (InputStream is = file.getInputStream();
-         ReadableWorkbook wb = new ReadableWorkbook(is)) {
-        
-        Sheet sheet = wb.getFirstSheet();
-        // Dùng Stream API để đọc cực nhanh và tốn ít RAM
-        sheet.openStream().skip(1).forEach(row -> {
-            String catName = row.getCellText(0).trim();
-            if (!catName.isEmpty()) {
-                categoryDTOs.add(new CategoryDTO(catName));
-            }
-        });
-        
-    } catch (Exception e) {
-        throw new APIException("Lỗi đọc Excel với FastExcel: " + e.getMessage());
-    }
-    
-    return this.createCategories(categoryDTOs);
-}
 }
