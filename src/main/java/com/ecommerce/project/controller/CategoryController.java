@@ -44,12 +44,6 @@ public class CategoryController {
         return new ResponseEntity<>(savedCategoryDTO, HttpStatus.CREATED);
     }
 
-    @PostMapping("/admin/category/import")
-    public ResponseEntity<List<CategoryDTO>> importCategories(@RequestParam("file") MultipartFile file) {
-        List<CategoryDTO> savedCategories = categoryService.importCategoriesFromExcel(file);
-        return new ResponseEntity<>(savedCategories, HttpStatus.CREATED);
-    }
-
     @Operation(description = "Delete Category")
     @DeleteMapping("/admin/category/{categoryId}")
     public ResponseEntity<String> deleteCategory(@PathVariable Long categoryId) {
