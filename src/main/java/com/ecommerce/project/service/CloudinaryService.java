@@ -13,7 +13,7 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class CloudinaryService {
-    @Autowired
+
     private final Cloudinary cloudinary;
     public String upload(MultipartFile file) {
         try {
