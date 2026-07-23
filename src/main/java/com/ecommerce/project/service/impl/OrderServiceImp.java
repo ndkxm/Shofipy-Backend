@@ -9,7 +9,9 @@ import com.ecommerce.project.dto.OrderResponse;
 import com.ecommerce.project.dto.StripePaymentDTO;
 import com.ecommerce.project.repository.*;
 import com.ecommerce.project.service.CartService;
+import com.ecommerce.project.service.OrderItemService;
 import com.ecommerce.project.service.OrderService;
+import com.ecommerce.project.util.AuthUtils;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -48,6 +50,10 @@ public class OrderServiceImp implements OrderService {
     private final CartService cartService;
 
     private final ModelMapper modelMapper;
+
+    private final AuthUtils authUtils;
+
+    private final OrderItemService orderItemService;
 
     @Value("${checkout.pending-order-expiry-minutes:15}")
     private long pendingOrderExpiryMinutes;
@@ -97,6 +103,7 @@ public class OrderServiceImp implements OrderService {
             orderItem.setOrder(order);
             orderItems.add(orderItem);
         }
+
         return orderItems;
     }
 
@@ -148,7 +155,7 @@ public class OrderServiceImp implements OrderService {
     }
 
     private void removePurchasedItemsFromCart(Order order) {
-        Cart cart = cartRepository.findCartByEmail(order.getEmail());
+        Cart cart = cartRepository.findCartByUserId(order.getUser().getUserId());
         if (cart == null) {
             return;
         }
@@ -213,14 +220,17 @@ public class OrderServiceImp implements OrderService {
     @Transactional
     public OrderDTO placeOrder(String email, String paymentMethod, String pgName, String pgStatus,
             String pgResponseMessage, String pgPaymentId) {
+
+        User user = authUtils.loggedInUser();
+
         // Get user's cart
-        Cart cart = cartRepository.findCartByEmail(email);
+        Cart cart = cartRepository.findCartByUserId(user.getUserId());
         if (cart == null) {
             throw new ResourceNotFoundException("Cart", "email", email);
         }
         // Create order with payment info
         Order order = new Order();
-        order.setEmail(email);
+        order.setUser(user);
         order.setOrderDate(LocalDateTime.now());
         order.setTotalAmount(cart.getTotalPrice());
         order.setCurrency("usd");
@@ -271,20 +281,31 @@ public class OrderServiceImp implements OrderService {
         return orderDTO;
     }
 
+    @Transactional
+    public void assignKeyToOrderItem(Order order) {
+        List<OrderItem> orderItems = order.getOrderItems();
+        for (OrderItem orderItem : orderItems) {
+            orderItemService.assignGameKey(orderItem);
+        }
+    }
+
     @Override
     @Transactional
     public Order createPendingStripeOrder(String email, StripePaymentDTO stripePaymentDTO) {
-        Cart cart = cartRepository.findCartByEmail(email);
+
+        User user = authUtils.loggedInUser();
+
+        Cart cart = cartRepository.findCartByUserId(user.getUserId());
         if (cart == null || cart.getCartItems() == null || cart.getCartItems().isEmpty()) {
             throw new APIException("Cart is empty");
         }
-        cancelExistingPendingOrders(email, "Superseded by a newer checkout session.");
+        cancelExistingPendingOrders(user.getUserId(), "Superseded by a newer checkout session.");
         validateCartSnapshot(cart.getCartItems());
         BigDecimal totalAmount = calculateCartTotal(cart.getCartItems());
         reserveStock(cart.getCartItems());
 
         Order order = new Order();
-        order.setEmail(email);
+        order.setUser(user);
         order.setOrderDate(LocalDateTime.now());
         order.setTotalAmount(totalAmount);
         order.setCurrency(normalizeCurrency(stripePaymentDTO.getCurrency()));
@@ -311,7 +332,9 @@ public class OrderServiceImp implements OrderService {
     @Transactional
     public OrderDTO markOrderPaidFromStripe(Long orderId, String paymentIntentId, Long amountReceived, String currency,
             String paymentStatus, String responseMessage) {
-        Order order = orderRepository.findById(orderId)
+        // SELECT FOR UPDATE: tránh race condition khi Stripe gửi 2 payment_intent.succeeded đồng thời.
+        // Thread thứ 2 block ở đây cho đến khi thread đầu commit → thấy PAID → return sớm.
+        Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "orderId", orderId));
 
         if (!OrderStatus.PENDING_PAYMENT.equals(order.getOrderStatus())) {
@@ -360,6 +383,8 @@ public class OrderServiceImp implements OrderService {
         convertReservationToSale(order);
         removePurchasedItemsFromCart(order);
 
+        assignKeyToOrderItem(order);
+
         order.setOrderStatus(OrderStatus.PAID);
         order.setExpiresAt(null);
         orderRepository.save(order);
@@ -399,23 +424,24 @@ public class OrderServiceImp implements OrderService {
                 .forEach(order -> cancelPendingOrder(order.getOrderId(), "Pending payment window expired.", "EXPIRED"));
     }
 
-    private void cancelExistingPendingOrders(String email, String cancellationReason) {
-        List<Order> pendingOrders = orderRepository.findAllByEmailAndOrderStatus(email, OrderStatus.PENDING_PAYMENT);
+    private void cancelExistingPendingOrders(Long userId, String cancellationReason) {
+        List<Order> pendingOrders = orderRepository.findAllByUserUserIdAndOrderStatus(userId,
+                OrderStatus.PENDING_PAYMENT);
         pendingOrders.forEach(order -> cancelPendingOrder(order.getOrderId(), cancellationReason, "CANCELLED"));
     }
 
     @Override
     @Transactional
-    public OrderDTO getUserOrder(Long orderId, String email) {
-        Order order = orderRepository.findByOrderIdAndEmail(orderId, email)
+    public OrderDTO getUserOrder(Long orderId, Long userId) {
+        Order order = orderRepository.findByOrderIdAndUserUserId(orderId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "orderId", orderId));
         return mapOrder(order);
     }
 
     @Override
     @Transactional
-    public List<OrderDTO> getUserOrders(String email) {
-        return orderRepository.findAllByEmail(email)
+    public List<OrderDTO> getUserOrders(Long userId) {
+        return orderRepository.findAllByUserId(userId)
                 .stream()
                 .map(this::mapOrder)
                 .toList();
@@ -423,8 +449,8 @@ public class OrderServiceImp implements OrderService {
 
     @Override
     @Transactional
-    public OrderDTO cancelUserOrder(Long orderId, String email, String paymentStatus, String paymentMessage) {
-        Order order = orderRepository.findByOrderIdAndEmail(orderId, email)
+    public OrderDTO cancelUserOrder(Long orderId, Long userId, String paymentStatus, String paymentMessage) {
+        Order order = orderRepository.findByOrderIdAndUserUserId(orderId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "orderId", orderId));
 
         if (!OrderStatus.PAID.equals(order.getOrderStatus())) {
@@ -451,7 +477,8 @@ public class OrderServiceImp implements OrderService {
     }
 
     @Override
-    public OrderResponse getAllOrder(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder, String keyword) {
+    public OrderResponse getAllOrder(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder,
+            String keyword) {
         Sort sortInfo = sortOrder.equalsIgnoreCase("asc") ? Sort.by(sortBy).ascending()
                 : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(pageNumber, pageSize, sortInfo);
