@@ -1,0 +1,81 @@
+package com.ecommerce.project.controller;
+
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.ecommerce.project.exception.APIException;
+import com.ecommerce.project.dto.UserUpdateInfoRequest;
+import com.ecommerce.project.dto.UserUpdatePasswordRequest;
+import com.ecommerce.project.dto.UserInfoResponse;
+import com.ecommerce.project.dto.UserUpdateInfoResponse;
+import com.ecommerce.project.service.FileService;
+import com.ecommerce.project.service.UserService;
+import com.ecommerce.project.util.AuthUtils;
+
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+
+import static com.ecommerce.project.config.AppConstant.PAGE_NUMBER;
+import static com.ecommerce.project.config.AppConstant.PAGE_SIZE;
+import static com.ecommerce.project.config.AppConstant.SORT_ORDER;
+import static com.ecommerce.project.config.AppConstant.SORT_PRODUCTS_BY;
+import static com.ecommerce.project.config.AppConstant.SORT_USERS_BY;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import com.ecommerce.project.dto.AdminUserResponse;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api")
+public class UserController {
+    private final UserService userService;
+
+    private final AuthUtils authUtils;
+
+    @PutMapping("/user/{userId}/avatar")
+    public void updateUserAvatar(@PathVariable Long userId, @RequestBody MultipartFile file) throws Exception {
+        if (authUtils.loggedInUserId() != userId) {
+            throw new APIException("Don't have authorization");
+        }
+        userService.updateAvatarByUserId(userId, file);
+    }
+
+    @PatchMapping("/user/{userId}/update")
+    public ResponseEntity<UserUpdateInfoResponse> updateUserInfo(@PathVariable Long userId,
+            @RequestBody UserUpdateInfoRequest userInfo) {
+        if (authUtils.loggedInUserId() != userId) {
+            throw new APIException("Don't have authorization");
+        }
+        UserUpdateInfoResponse response = userService.updateInfoByUserId(userId, userInfo);
+        return new ResponseEntity<>(response, HttpStatus.OK);
+    }
+
+    @PatchMapping("/user/{userId}/password")
+    public void updateUserPassword(@PathVariable Long userId, @RequestBody UserUpdatePasswordRequest password) {
+        if (authUtils.loggedInUserId() != userId) {
+            throw new APIException("Don't have authorization");
+        }
+        userService.updateUserPassword(userId, password);
+    }
+
+    @GetMapping("/admin/users")
+    public ResponseEntity<AdminUserResponse> getAllUser(
+            @RequestParam(name = "pageNumber", defaultValue = PAGE_NUMBER, required = false) Integer pageNumber,
+            @RequestParam(name = "pageSize", defaultValue = PAGE_SIZE, required = false) Integer pageSize,
+            @RequestParam(name = "sortBy", defaultValue = SORT_USERS_BY) String sortBy,
+            @RequestParam(name = "sortOrder", defaultValue = SORT_ORDER) String sortOrder,
+            @RequestParam(name = "keyword", required = false) String keyword) {
+        AdminUserResponse adminUserResponse = userService.getAllUser(pageNumber, pageSize, sortBy, sortOrder, keyword);
+        return new ResponseEntity<>(adminUserResponse, HttpStatus.OK);
+    }
+    
+}
