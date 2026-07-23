@@ -1,11 +1,14 @@
 package com.ecommerce.project.controller;
 
-import com.ecommerce.project.model.Cart;
-import com.ecommerce.project.model.Product;
-import com.ecommerce.project.payload.CartDTO;
+import com.ecommerce.project.entity.Cart;
+import com.ecommerce.project.entity.Product;
+import com.ecommerce.project.dto.CartDTO;
+import com.ecommerce.project.dto.MergeCartItemDTO;
 import com.ecommerce.project.service.CartService;
-import com.ecommerce.project.utils.AuthUtils;
+import com.ecommerce.project.util.AuthUtils;
 import io.swagger.v3.oas.annotations.Operation;
+import lombok.RequiredArgsConstructor;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -14,22 +17,20 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/api")
 public class CartController {
 
-    @Autowired
-    CartService cartService;
+    final CartService cartService;
 
-    @Autowired
-    AuthUtils authUtils;
+    final AuthUtils authUtils;
 
-    @PostMapping("/cart/products/{productId}/quantity/{quantity}")
-    @Operation(description = "Add Product To Cart")
-    public ResponseEntity<CartDTO> addProductToCart(@PathVariable Long productId,
-            @PathVariable Long quantity) {
+    @PostMapping("/cart/products/{productId}")
+    @Operation(description = "Add Product To Cart (quantity always 1)")
+    public ResponseEntity<CartDTO> addProductToCart(@PathVariable Long productId) {
         CartDTO cartDTO = null;
         if (authUtils.loggedInUser() != null) {
-            cartDTO = cartService.addProductToCart(productId, quantity);
+            cartDTO = cartService.addProductToCart(productId);
         }
         return new ResponseEntity<>(cartDTO, HttpStatus.CREATED);
     }
@@ -44,25 +45,19 @@ public class CartController {
     @GetMapping("/carts/users/cart")
     @Operation(description = "Get Current User's Cart")
     public ResponseEntity<CartDTO> getUserCart() {
-        String email = authUtils.loggedInUserEmail();
+        Long userId = authUtils.loggedInUserId();
 
-        CartDTO cartDTO = cartService.getUserCart(email);
+        CartDTO cartDTO = cartService.getUserCart(userId);
 
         return new ResponseEntity<CartDTO>(cartDTO, HttpStatus.OK);
     }
 
-    @PutMapping("/carts/products/{productId}/quantity/{operation}")
-    public ResponseEntity<CartDTO> updateProductQuantityInCart(
-            @PathVariable Long productId,
-            @PathVariable String operation) {
-        CartDTO cartDTO = cartService.updateProductQuantity(productId, (long) (operation.equalsIgnoreCase("delete") ? -1 : 1));
-        return ResponseEntity.ok(cartDTO);
-    }
+    // Quantity adjustment endpoints removed — each cart item is always quantity 1
 
     @PostMapping("/carts/merge")
-    public void mergeGuestCart(@RequestBody List<Product> productList) {
+    public void mergeGuestCart(@RequestBody List<MergeCartItemDTO> items) {
         Long userId = authUtils.loggedInUser().getUserId();
-        cartService.mergeCart(userId, productList);
+        cartService.mergeCart(userId, items);
     }
 
     @DeleteMapping("/carts/{cartId}/products/{productId}")

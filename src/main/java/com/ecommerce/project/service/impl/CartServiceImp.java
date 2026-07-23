@@ -101,8 +101,8 @@ public class CartServiceImp implements CartService {
     }
 
     @Override
-    public CartDTO getUserCart(String email) {
-        Cart cart = cartRepository.findCartByEmail(email);
+    public CartDTO getUserCart(Long userId) {
+        Cart cart = cartRepository.findCartByUserId(userId);
         if (cart == null) {
             return null;
         }
@@ -204,7 +204,7 @@ public class CartServiceImp implements CartService {
     }
 
     private Cart createCart() {
-        Cart cart = cartRepository.findCartByEmail(authUtils.loggedInUserEmail());
+        Cart cart = cartRepository.findCartByUserId(authUtils.loggedInUserId());
         if (cart == null) {
             Cart newCart = new Cart();
             newCart.setUser(authUtils.loggedInUser());
