@@ -49,7 +49,7 @@ public class GameImageServiceImp implements GameImageService {
 
         GameImage gameImage = new GameImage();
         gameImage.setImageUrl(imageUrl);
-        gameImage.setDisplayOrder(currentCount); // gán thứ tự tiếp theo
+        gameImage.setDisplayOrder(currentCount);
         gameImage.setProduct(product);
 
         GameImage saved = gameImageRepository.save(gameImage);
