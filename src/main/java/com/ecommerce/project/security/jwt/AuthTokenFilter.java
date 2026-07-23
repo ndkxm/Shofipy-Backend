@@ -25,11 +25,14 @@ public class AuthTokenFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(AuthTokenFilter.class);
 
-    @Autowired
-    private UserDetailsServiceImp userDetailsService;
+    private final UserDetailsServiceImp userDetailsService;
 
-    @Autowired
-    private JwtUtils jwtUtils;
+    private final JwtUtils jwtUtils;
+
+    AuthTokenFilter(UserDetailsServiceImp userDetailsService, JwtUtils jwtUtils) {
+        this.userDetailsService = userDetailsService;
+        this.jwtUtils = jwtUtils;
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -40,9 +43,9 @@ public class AuthTokenFilter extends OncePerRequestFilter {
             String jwt = parseJWT(request);
             log.info("Cookies: {}", Arrays.toString(request.getCookies()));
             log.info("JWT: {}", jwt);
-            if(jwt != null && jwtUtils.validateJwtToken(jwt)) {
-                String username =  jwtUtils.getUsernameFromJwtToken(jwt);
-                UserDetails userDetails = (UserDetailsImp) userDetailsService.loadUserByUsername(username);
+            if(jwt != null && jwtUtils.validateAccessToken(jwt)) {
+                Long userId =  jwtUtils.getUserIdFromAccessToken(jwt);
+                UserDetails userDetails = (UserDetailsImp) userDetailsService.loadUserById(userId);
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                         userDetails, null, userDetails.getAuthorities()
                 );
@@ -59,10 +62,6 @@ public class AuthTokenFilter extends OncePerRequestFilter {
     }
 
     private String parseJWT(HttpServletRequest request) {
-        String jwtFromCookies = jwtUtils.getJwtFromCookies(request);
-        if(jwtFromCookies != null) {
-            return jwtFromCookies;
-        }
         String jwtFromHeader = jwtUtils.getJwtFromHeader(request);
         if(jwtFromHeader != null) {
             return jwtFromHeader;

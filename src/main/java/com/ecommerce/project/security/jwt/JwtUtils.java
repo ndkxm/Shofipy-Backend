@@ -1,6 +1,8 @@
 package com.ecommerce.project.security.jwt;
 
 import com.ecommerce.project.security.service.UserDetailsImp;
+
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.MalformedJwtException;
@@ -19,6 +21,7 @@ import org.springframework.web.util.WebUtils;
 
 import javax.crypto.SecretKey;
 import java.security.Key;
+import java.time.Duration;
 import java.util.Date;
 
 @Component
@@ -26,14 +29,60 @@ public class JwtUtils {
 
     private static final Logger log = LoggerFactory.getLogger(JwtUtils.class);
 
-    @Value("${spring.app.JwtExpirationMs}")
-    private int JwtExpirationMs;
+    @Value("${spring.jwt.access.expiration}")
+    private int JwtAccessExpiration;
 
-    @Value("${spring.app.JwtSecret}")
-    private String JwtSecret;
+    @Value("${spring.jwt.refresh.expiration}")
+    private int JwtRefreshExpiration;
+
+    @Value("${spring.jwt.access.secret}")
+    private String JwtAccessSecret;
+
+    @Value("${spring.jwt.refresh.secret}")
+    private String JwtRefreshSecret;
 
     @Value("${spring.ecom.app.JwtCookiesName}")
     private String JwtCookies;
+
+    @Value("${spring.ecom.app.JwtCookiesSecure:false}")
+    private boolean jwtCookiesSecure;
+
+    private String generateToken(
+            UserDetailsImp user,
+            Key key,
+            long expiration,
+            String type) {
+        return Jwts.builder()
+                .setSubject(user.getId().toString())
+                .claim("type", type)
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + expiration))
+                .signWith(key)
+                .compact();
+    }
+
+    public String generateAccessToken(UserDetailsImp user) {
+        return generateToken(
+                user,
+                accessKey(),
+                JwtAccessExpiration,
+                "access");
+    }
+
+    public String generateRefreshToken(UserDetailsImp user) {
+        return generateToken(
+                user,
+                refreshKey(),
+                JwtRefreshExpiration,
+                "refresh");
+    }
+
+    public ResponseCookie generateRefreshTokenCookie(String token) {
+        ResponseCookie cookie = ResponseCookie.from(JwtCookies, token).path("/api")
+                .maxAge(Duration.ofMillis(JwtRefreshExpiration)).httpOnly(true).secure(jwtCookiesSecure)
+                .sameSite(jwtCookiesSecure ? "None" : "Lax").build();
+        return cookie;
+    }
 
     // Get JWT Token from Header
     public String getJwtFromHeader(HttpServletRequest request) {
@@ -45,21 +94,19 @@ public class JwtUtils {
         return null;
     }
 
-    // Get JWT Token from Cookies
-    public String getJwtFromCookies(HttpServletRequest request) {
+    public String getRefreshTokenFromCookie(HttpServletRequest request) {
         Cookie cookie = WebUtils.getCookie(request, JwtCookies);
-        if(cookie != null) {
+        String refreshToken = (cookie != null) ? cookie.getValue() : null;
+        return refreshToken;
+    }
+
+    // Get JWT Token from Cookies
+    public String getRefreshTokenFromCookies(HttpServletRequest request) {
+        Cookie cookie = WebUtils.getCookie(request, JwtCookies);
+        if (cookie != null) {
             return cookie.getValue();
         }
         return null;
-    }
-
-    // Generate Jwt
-    public ResponseCookie generateJwtCookies(UserDetailsImp user) {
-        String jwtToken = generateJwtTokenFromUsername(user);
-        ResponseCookie cookie = ResponseCookie.from(JwtCookies, jwtToken).path("/api")
-                .maxAge(24 * 60 * 60).httpOnly(true).secure(true).sameSite("None").build();
-        return cookie;
     }
 
     // Generate Clean Cookies
@@ -68,47 +115,82 @@ public class JwtUtils {
         return cleanCookie;
     }
 
-    public String generateJwtTokenFromUsername(UserDetailsImp userDetails) {
-        String username = userDetails.getUsername();
-        return Jwts.builder()
-                .setSubject(username)
-                .setIssuedAt(new Date())
-                .setExpiration(new Date((new Date().getTime() + JwtExpirationMs)))
-                .signWith(key())
-                .compact();
+    public Long getUserIdFromAccessToken(String token) {
+        return Long.parseLong(
+                parseClaims(token, accessKey())
+                        .getSubject());
     }
-    // Getting Username from JWT Token
-    public String getUsernameFromJwtToken(String token) {
-        return Jwts.parserBuilder()
-                .setSigningKey((SecretKey) key())
-                .build().parseClaimsJws(token)
-                .getBody().getSubject();
+
+    public Long getUserIdFromRefreshToken(String token) {
+        return Long.parseLong(
+                parseClaims(token, refreshKey())
+                        .getSubject());
     }
+
     // Generate Signing Key
-    public Key key() {
+    private Key accessKey() {
         return Keys.hmacShaKeyFor(
-                Decoders.BASE64.decode(JwtSecret));
+                Decoders.BASE64.decode(JwtAccessSecret));
     }
+
+    private Key refreshKey() {
+        return Keys.hmacShaKeyFor(
+                Decoders.BASE64.decode(JwtRefreshSecret));
+    }
+
+    private Claims parseClaims(String token, Key key) {
+
+        return Jwts.parserBuilder()
+                .setSigningKey((SecretKey) key)
+                .build()
+                .parseClaimsJws(token)
+                .getBody();
+    }
+
+    public Claims getAccessClaims(String token) {
+        return parseClaims(token, accessKey());
+    }
+
+    public Claims getRefreshClaims(String token) {
+        return parseClaims(token, refreshKey());
+    }
+
     // Validate JWT Token
-    public boolean validateJwtToken(String token) {
+    public boolean validateAccessToken(String token) {
         try {
-            Jwts.parserBuilder().setSigningKey((SecretKey) key())
-                    .build().parseClaimsJws(token);
-            return true;
-        }
-        catch(MalformedJwtException e) {
+
+            String type = parseClaims(token, accessKey())
+                    .get("type", String.class);
+
+            return "access".equals(type);
+        } catch (MalformedJwtException e) {
             log.error("Invalid JWT Token: {}", e.getMessage());
-        }
-        catch(ExpiredJwtException e) {
+        } catch (ExpiredJwtException e) {
             log.error("Expired JWT Token: {}", e.getMessage());
-        }
-        catch(UnsupportedJwtException e) {
+        } catch (UnsupportedJwtException e) {
             log.error("Unsupported JWT Token: {}", e.getMessage());
+        } catch (IllegalArgumentException e) {
+            log.error("JWT claims string is empty: {}", e.getMessage());
         }
-        catch(IllegalArgumentException e) {
+        return false;
+    }
+
+    public boolean validateRefreshToken(String token) {
+        try {
+
+            String type = parseClaims(token, refreshKey())
+                    .get("type", String.class);
+
+            return "refresh".equals(type);
+        } catch (MalformedJwtException e) {
+            log.error("Invalid JWT Token: {}", e.getMessage());
+        } catch (ExpiredJwtException e) {
+            log.error("Expired JWT Token: {}", e.getMessage());
+        } catch (UnsupportedJwtException e) {
+            log.error("Unsupported JWT Token: {}", e.getMessage());
+        } catch (IllegalArgumentException e) {
             log.error("JWT claims string is empty: {}", e.getMessage());
         }
         return false;
     }
 }
-
