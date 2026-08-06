@@ -9,14 +9,20 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.ecommerce.project.exception.APIException;
 import com.ecommerce.project.exception.ResourceNotFoundException;
+import com.ecommerce.project.entity.AppRole;
+import com.ecommerce.project.entity.Role;
 import com.ecommerce.project.entity.User;
+import com.ecommerce.project.repository.RoleRepository;
 import com.ecommerce.project.repository.UserRepository;
+import com.ecommerce.project.dto.AdminCreateUserRequest;
+import com.ecommerce.project.dto.AdminUpdateRoleRequest;
 import com.ecommerce.project.dto.UserUpdateInfoRequest;
 import com.ecommerce.project.dto.UserUpdatePasswordRequest;
 import com.ecommerce.project.dto.ProductDTO;
@@ -40,6 +46,8 @@ public class UserServiceImp implements UserService {
     private final ModelMapper modelMapper;
 
     private final PasswordEncoder passwordEncoder;
+
+    private final RoleRepository roleRepository;
 
     @Override
     public void updateAvatarByUserId(Long userId, MultipartFile file) throws IOException {
@@ -74,6 +82,7 @@ public class UserServiceImp implements UserService {
     }
 
     @Override
+    @PreAuthorize("hasAnyRole('ADMIN', 'STAFF')")
     public AdminUserResponse getAllUser(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder,
             String keyword) {
         Sort sortInfo = sortOrder.equalsIgnoreCase("asc")
@@ -111,5 +120,57 @@ public class UserServiceImp implements UserService {
         adminUserResponse.setLastPage(userPage.isLast());
 
         return adminUserResponse;
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserInfoResponse createUser(AdminCreateUserRequest request) {
+        if (userRepository.existsByUsername(request.getUsername())) {
+            throw new APIException("Username '" + request.getUsername() + "' is already taken!");
+        }
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new APIException("Email '" + request.getEmail() + "' is already in use!");
+        }
+
+        User user = new User(
+                request.getUsername(),
+                request.getEmail(),
+                passwordEncoder.encode(request.getPassword()));
+
+        Role role = resolveRole(request.getRole());
+        user.setRole(role);
+        userRepository.save(user);
+
+        UserInfoResponse response = modelMapper.map(user, UserInfoResponse.class);
+        response.setRole(role.getRoleName().name());
+        return response;
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserInfoResponse updateUserRole(Long userId, AdminUpdateRoleRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "userId", userId));
+
+        Role role = resolveRole(request.getRole());
+        user.setRole(role);
+        userRepository.save(user);
+
+        UserInfoResponse response = modelMapper.map(user, UserInfoResponse.class);
+        response.setRole(role.getRoleName().name());
+        return response;
+    }
+
+    // ── private helper ──────────────────────────────────────────────────────
+    private Role resolveRole(String roleStr) {
+        if (roleStr == null) roleStr = "user";
+        return switch (roleStr.toLowerCase()) {
+            case "admin" -> roleRepository.findByRoleName(AppRole.ROLE_ADMIN)
+                    .orElseThrow(() -> new RuntimeException("Role ADMIN not found!"));
+            case "staff" -> roleRepository.findByRoleName(AppRole.ROLE_STAFF)
+                    .orElseThrow(() -> new RuntimeException("Role STAFF not found!"));
+            default -> roleRepository.findByRoleName(AppRole.ROLE_USER)
+                    .orElseThrow(() -> new RuntimeException("Role USER not found!"));
+        };
     }
 }

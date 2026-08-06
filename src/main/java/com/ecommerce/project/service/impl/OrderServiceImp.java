@@ -7,6 +7,7 @@ import com.ecommerce.project.dto.OrderDTO;
 import com.ecommerce.project.dto.OrderItemDTO;
 import com.ecommerce.project.dto.OrderResponse;
 import com.ecommerce.project.dto.StripePaymentDTO;
+import com.ecommerce.project.dto.UserSummaryDTO;
 import com.ecommerce.project.repository.*;
 import com.ecommerce.project.service.CartService;
 import com.ecommerce.project.service.OrderItemService;
@@ -144,16 +145,6 @@ public class OrderServiceImp implements OrderService {
         }
     }
 
-    private void restoreSale(Order order) {
-        for (OrderItem orderItem : order.getOrderItems()) {
-            Product product = productRepository.findByProductIdForUpdate(orderItem.getProduct().getProductId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Product", "productId",
-                            orderItem.getProduct().getProductId()));
-            product.setQuantity(product.getQuantity() + orderItem.getQuantity());
-            productRepository.save(product);
-        }
-    }
-
     private void removePurchasedItemsFromCart(Order order) {
         Cart cart = cartRepository.findCartByUserId(order.getUser().getUserId());
         if (cart == null) {
@@ -196,21 +187,41 @@ public class OrderServiceImp implements OrderService {
         return product.getQuantity() - normalizedReservedQuantity(product);
     }
 
+    private OrderItemDTO mapOrderItem(OrderItem orderItem) {
+        OrderItemDTO dto = modelMapper.map(orderItem, OrderItemDTO.class);
+
+        dto.setRevealed(orderItem.isRevealed());
+        if (!orderItem.isRevealed() && dto.getGameKey() != null) {
+            dto.getGameKey().setGameKeyCode(null);
+        }
+
+        if (orderItem.getRefund() != null) {
+            dto.setRefundStatus(orderItem.getRefund().getStatus().name());
+        }
+
+        return dto;
+    }
+
     private OrderDTO mapOrder(Order order) {
         OrderDTO orderDTO = modelMapper.map(order, OrderDTO.class);
+
+        if (order.getUser() != null) {
+            User u = order.getUser();
+            orderDTO.setUser(new UserSummaryDTO(u.getUserId(), u.getUsername(), u.getEmail()));
+        }
+
         if (orderDTO.getOrderItems() == null) {
             orderDTO.setOrderItems(new ArrayList<>());
         } else {
             orderDTO.getOrderItems().clear();
         }
         order.getOrderItems()
-                .forEach(orderItem -> orderDTO.getOrderItems().add(modelMapper.map(orderItem, OrderItemDTO.class)));
+                .forEach(orderItem -> orderDTO.getOrderItems().add(mapOrderItem(orderItem)));
         return orderDTO;
     }
 
     private boolean validateStatusTransition(OrderStatus currentStatus, OrderStatus nextStatus) {
-        if (currentStatus == OrderStatus.CANCELLED || currentStatus == OrderStatus.EXPIRED
-                || currentStatus == OrderStatus.DELIVERED) {
+        if (currentStatus == OrderStatus.CANCELLED || currentStatus == OrderStatus.EXPIRED) {
             return false;
         }
         return true;
@@ -275,7 +286,7 @@ public class OrderServiceImp implements OrderService {
             orderDTO.setOrderItems(new ArrayList<>());
         }
         orderItems.forEach(orderItem -> {
-            orderDTO.getOrderItems().add(modelMapper.map(orderItem, OrderItemDTO.class));
+            orderDTO.getOrderItems().add(mapOrderItem(orderItem));
         });
 
         return orderDTO;
@@ -286,6 +297,7 @@ public class OrderServiceImp implements OrderService {
         List<OrderItem> orderItems = order.getOrderItems();
         for (OrderItem orderItem : orderItems) {
             orderItemService.assignGameKey(orderItem);
+            orderItem.setRevealed(false);
         }
     }
 
@@ -332,8 +344,10 @@ public class OrderServiceImp implements OrderService {
     @Transactional
     public OrderDTO markOrderPaidFromStripe(Long orderId, String paymentIntentId, Long amountReceived, String currency,
             String paymentStatus, String responseMessage) {
-        // SELECT FOR UPDATE: tránh race condition khi Stripe gửi 2 payment_intent.succeeded đồng thời.
-        // Thread thứ 2 block ở đây cho đến khi thread đầu commit → thấy PAID → return sớm.
+        // SELECT FOR UPDATE: tránh race condition khi Stripe gửi 2
+        // payment_intent.succeeded đồng thời.
+        // Thread thứ 2 block ở đây cho đến khi thread đầu commit → thấy PAID → return
+        // sớm.
         Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "orderId", orderId));
 
@@ -445,35 +459,6 @@ public class OrderServiceImp implements OrderService {
                 .stream()
                 .map(this::mapOrder)
                 .toList();
-    }
-
-    @Override
-    @Transactional
-    public OrderDTO cancelUserOrder(Long orderId, Long userId, String paymentStatus, String paymentMessage) {
-        Order order = orderRepository.findByOrderIdAndUserUserId(orderId, userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Order", "orderId", orderId));
-
-        if (!OrderStatus.PAID.equals(order.getOrderStatus())) {
-            throw new APIException("Only paid orders can be cancelled.");
-        }
-
-        restoreSale(order);
-
-        Payment payment = order.getPayment();
-        if (payment != null) {
-            payment.setPgStatus(paymentStatus == null || paymentStatus.isBlank()
-                    ? OrderStatus.CANCELLED.name()
-                    : paymentStatus);
-            payment.setPgResponseMessage(paymentMessage == null || paymentMessage.isBlank()
-                    ? "Cancelled by customer."
-                    : paymentMessage);
-            paymentRepository.save(payment);
-        }
-
-        order.setOrderStatus(OrderStatus.CANCELLED);
-        order.setExpiresAt(null);
-        orderRepository.save(order);
-        return mapOrder(order);
     }
 
     @Override

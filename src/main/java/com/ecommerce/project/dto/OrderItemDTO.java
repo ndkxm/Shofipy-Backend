@@ -18,4 +18,6 @@ public class OrderItemDTO {
     private GameKeyDTO gameKey;
     private BigDecimal discount;
     private BigDecimal orderedProductPrice;
+    private boolean revealed;
+    private String refundStatus;
 }

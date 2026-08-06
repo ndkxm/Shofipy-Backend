@@ -1,7 +1,9 @@
 package com.ecommerce.project.controller;
 
 import com.ecommerce.project.entity.OrderStatus;
+import com.ecommerce.project.exception.APIException;
 import com.ecommerce.project.dto.APIResponse;
+import com.ecommerce.project.dto.MessageResponse;
 import com.ecommerce.project.dto.OrderDTO;
 import com.ecommerce.project.dto.OrderRequest;
 import com.ecommerce.project.dto.OrderResponse;
@@ -70,26 +72,6 @@ public class OrderController {
     public ResponseEntity<List<OrderDTO>> getUserOrders() {
         Long userId = authUtils.loggedInUserId();
         return ResponseEntity.ok(orderService.getUserOrders(userId));
-    }
-
-    @PatchMapping("/order/users/{orderId}/cancel")
-    public ResponseEntity<OrderDTO> cancelUserOrder(@PathVariable Long orderId) throws StripeException {
-        Long userId = authUtils.loggedInUserId();
-        OrderDTO order = orderService.getUserOrder(orderId, userId);
-        if (order.getPayment() != null
-                && "stripe".equalsIgnoreCase(order.getPayment().getPgName())
-                && order.getPayment().getPgPaymentId() != null) {
-            long refundAmount = (order.getTotalAmount() == null ? 0L
-                    : order.getTotalAmount()
-                            .multiply(BigDecimal.valueOf(100))
-                            .longValue());
-            Refund refund = stripeService.refundPaymentIntent(order.getPayment().getPgPaymentId(), refundAmount,
-                    orderId);
-            String refundStatus = refund.getStatus() == null ? "PENDING" : refund.getStatus().toUpperCase();
-            String refundMessage = "Stripe refund " + refundStatus.toLowerCase() + ".";
-            return ResponseEntity.ok(orderService.cancelUserOrder(orderId, userId, refundStatus, refundMessage));
-        }
-        return ResponseEntity.ok(orderService.cancelUserOrder(orderId, userId, "CANCELLED", "Cancelled by customer."));
     }
 
     @GetMapping("/admin/orders")

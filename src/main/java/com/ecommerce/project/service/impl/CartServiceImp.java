@@ -17,6 +17,7 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 
 import org.modelmapper.ModelMapper;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -85,6 +86,7 @@ public class CartServiceImp implements CartService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public List<CartDTO> getAllCarts() {
         List<Cart> carts = cartRepository.findAll();
         List<CartDTO> cartDTOList = carts.stream().map(cart -> {
@@ -115,8 +117,6 @@ public class CartServiceImp implements CartService {
         cartDTO.setProducts(productDTOList);
         return cartDTO;
     }
-
-    // updateProductQuantity removed — each cart item is always quantity 1
 
 
     @Transactional
@@ -214,7 +214,7 @@ public class CartServiceImp implements CartService {
         }
         return cart;
     }
-
+    
     private long availableStock(Product product) {
         long reservedQuantity = product.getReservedQuantity() == null ? 0L : product.getReservedQuantity();
         return product.getQuantity() - reservedQuantity;

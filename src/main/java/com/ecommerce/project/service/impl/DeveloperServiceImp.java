@@ -7,15 +7,17 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.ecommerce.project.dto.DeveloperDTO;
 import com.ecommerce.project.dto.DeveloperResponse;
-import com.ecommerce.project.dto.PublisherDTO;
-import com.ecommerce.project.dto.PublisherResponse;
 import com.ecommerce.project.entity.Developer;
 import com.ecommerce.project.exception.APIException;
+import com.ecommerce.project.exception.ResourceNotFoundException;
 import com.ecommerce.project.repository.DeveloperRepository;
+import com.ecommerce.project.service.CloudinaryService;
 import com.ecommerce.project.service.DeveloperService;
 
 import lombok.RequiredArgsConstructor;
@@ -27,6 +29,8 @@ public class DeveloperServiceImp implements DeveloperService {
     private final DeveloperRepository developerRepository;
 
     private final ModelMapper modelMapper;
+
+    private final CloudinaryService cloudinaryService;
 
     @Override
     public DeveloperResponse getAllDeveloper(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
@@ -41,7 +45,7 @@ public class DeveloperServiceImp implements DeveloperService {
             throw new APIException("No Developer found");
         }
         List<DeveloperDTO> developerDTOs = developers.stream()
-                .map(publisher -> modelMapper.map(publisher, DeveloperDTO.class)).toList();
+                .map(developer -> modelMapper.map(developer, DeveloperDTO.class)).toList();
         DeveloperResponse developerResponse = new DeveloperResponse();
 
         developerResponse.setContent(developerDTOs);
@@ -52,6 +56,50 @@ public class DeveloperServiceImp implements DeveloperService {
         developerResponse.setLastPage(developerPage.isLast());
 
         return developerResponse;
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    public DeveloperDTO createDeveloper(DeveloperDTO developerDTO) {
+        if(developerRepository.findByDeveloperName(developerDTO.getDeveloperName()) != null){
+            throw new APIException("This developer already existed!");
+        }
+        Developer developer = modelMapper.map(developerDTO, Developer.class);
+        Developer saved = developerRepository.save(developer);
+        return modelMapper.map(saved, DeveloperDTO.class);
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    public DeveloperDTO updateDeveloper(Long developerId, DeveloperDTO developerDTO) {
+        Developer developer = developerRepository.findById(developerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Developer", "developerId", developerId));
+        developer.setDeveloperName(developerDTO.getDeveloperName());
+        if (developerDTO.getImage() != null && !developerDTO.getImage().isBlank()) {
+            developer.setImage(developerDTO.getImage());
+        }
+        Developer saved = developerRepository.save(developer);
+        return modelMapper.map(saved, DeveloperDTO.class);
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    public String deleteDeveloper(Long developerId) {
+        Developer developer = developerRepository.findById(developerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Developer", "developerId", developerId));
+        developerRepository.delete(developer);
+        return "Delete DeveloperId: " + developerId + " Successfully";
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    public DeveloperDTO uploadDeveloperImage(Long developerId, MultipartFile file) {
+        Developer developer = developerRepository.findById(developerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Developer", "developerId", developerId));
+        String imageUrl = cloudinaryService.upload(file);
+        developer.setImage(imageUrl);
+        developerRepository.save(developer);
+        return modelMapper.map(developer, DeveloperDTO.class);
     }
 
 }

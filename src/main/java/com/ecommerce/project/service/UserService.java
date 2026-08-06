@@ -4,6 +4,8 @@ import java.io.IOException;
 
 import org.springframework.web.multipart.MultipartFile;
 
+import com.ecommerce.project.dto.AdminCreateUserRequest;
+import com.ecommerce.project.dto.AdminUpdateRoleRequest;
 import com.ecommerce.project.dto.UserUpdateInfoRequest;
 import com.ecommerce.project.dto.UserUpdatePasswordRequest;
 import com.ecommerce.project.dto.AdminUserResponse;
@@ -19,4 +21,8 @@ public interface UserService {
 
     public AdminUserResponse getAllUser(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder,
             String keyword);
+
+    public UserInfoResponse createUser(AdminCreateUserRequest request);
+
+    public UserInfoResponse updateUserRole(Long userId, AdminUpdateRoleRequest request);
 }

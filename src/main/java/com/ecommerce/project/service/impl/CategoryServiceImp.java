@@ -7,32 +7,20 @@ import com.ecommerce.project.dto.CategoryDTO;
 import com.ecommerce.project.dto.CategoryResponse;
 import com.ecommerce.project.repository.CategoryRepository;
 import com.ecommerce.project.service.CategoryService;
+import com.ecommerce.project.service.CloudinaryService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 
-import org.apache.poi.ss.usermodel.*;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.modelmapper.ModelMapper;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
-import com.monitorjbl.xlsx.StreamingReader;
-import org.dhatim.fastexcel.reader.ReadableWorkbook;
-import org.dhatim.fastexcel.reader.Row;
-import org.dhatim.fastexcel.reader.Sheet;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -42,6 +30,8 @@ public class CategoryServiceImp implements CategoryService {
     private final CategoryRepository categoryRepository;
 
     private final ModelMapper modelMapper;
+
+    private final CloudinaryService cloudinaryService;
 
     @Override
     public CategoryResponse getAllCategories(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
@@ -70,7 +60,9 @@ public class CategoryServiceImp implements CategoryService {
         return categoryResponse;
     }
 
+    
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public CategoryDTO createCategory(CategoryDTO categoryDTO) {
         Category categoryFromDB = categoryRepository.findByCategoryName(categoryDTO.getCategoryName());
         if (categoryFromDB != null) {
@@ -82,6 +74,7 @@ public class CategoryServiceImp implements CategoryService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public String deleteCategory(Long categoryId) {
         Category deletedCategory = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category", "CategoryId", categoryId));
@@ -90,12 +83,26 @@ public class CategoryServiceImp implements CategoryService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public CategoryDTO updateCategory(Long categoryId, CategoryDTO categoryDTO) {
         Category categoryFromDB = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category", "CategoryId", categoryId));
         categoryFromDB.setCategoryName(categoryDTO.getCategoryName());
-        categoryDTO.setCategoryId(categoryFromDB.getCategoryId());
+        if (categoryDTO.getImage() != null && !categoryDTO.getImage().isBlank()) {
+            categoryFromDB.setImage(categoryDTO.getImage());
+        }
         categoryRepository.save(categoryFromDB);
-        return categoryDTO;
+        return modelMapper.map(categoryFromDB, CategoryDTO.class);
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    public CategoryDTO uploadCategoryImage(Long categoryId, MultipartFile file) {
+        Category category = categoryRepository.findById(categoryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Category", "CategoryId", categoryId));
+        String imageUrl = cloudinaryService.upload(file);
+        category.setImage(imageUrl);
+        categoryRepository.save(category);
+        return modelMapper.map(category, CategoryDTO.class);
     }
 }

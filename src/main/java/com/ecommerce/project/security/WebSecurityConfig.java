@@ -7,6 +7,7 @@ import com.ecommerce.project.repository.RoleRepository;
 import com.ecommerce.project.repository.UserRepository;
 import com.ecommerce.project.security.jwt.AuthEntryPointJwt;
 import com.ecommerce.project.security.jwt.AuthTokenFilter;
+import com.ecommerce.project.security.rate_limit.RateLimitFilter;
 import com.ecommerce.project.security.service.UserDetailsServiceImp;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
@@ -32,78 +33,77 @@ import java.util.Set;
 @EnableMethodSecurity
 public class WebSecurityConfig {
 
-    private final AuthEntryPointJwt unauthorizedHandler;
+        private final AuthEntryPointJwt unauthorizedHandler;
 
-    private final UserDetailsServiceImp userDetailsService;
+        private final UserDetailsServiceImp userDetailsService;
 
-    private final AuthTokenFilter authTokenFilter;
+        private final AuthTokenFilter authTokenFilter;
 
-    WebSecurityConfig(
-            AuthEntryPointJwt unauthorizedHandler,
-            UserDetailsServiceImp userDetailsService,
-            AuthTokenFilter authTokenFilter
-    ) {
-        this.unauthorizedHandler = unauthorizedHandler;
-        this.userDetailsService = userDetailsService;
-        this.authTokenFilter = authTokenFilter;
-    }
+        private final RateLimitFilter rateLimitFilter;
 
-    @Bean
-    DaoAuthenticationProvider authenticationProvider() {
-        DaoAuthenticationProvider authenticationProvider = new DaoAuthenticationProvider();
-        authenticationProvider.setUserDetailsService(userDetailsService);
-        authenticationProvider.setPasswordEncoder(passwordEncoder());
-        return authenticationProvider;
-    }
+        WebSecurityConfig(
+                        AuthEntryPointJwt unauthorizedHandler,
+                        UserDetailsServiceImp userDetailsService,
+                        AuthTokenFilter authTokenFilter,
+                        RateLimitFilter rateLimitFilter) {
+                this.unauthorizedHandler = unauthorizedHandler;
+                this.userDetailsService = userDetailsService;
+                this.authTokenFilter = authTokenFilter;
+                this.rateLimitFilter = rateLimitFilter;
+        }
 
-    @Bean
-    AuthenticationManager authenticationManager(AuthenticationConfiguration authenticationConfiguration) throws Exception {
-        return authenticationConfiguration.getAuthenticationManager();
-    }
+        @Bean
+        DaoAuthenticationProvider authenticationProvider() {
+                DaoAuthenticationProvider authenticationProvider = new DaoAuthenticationProvider();
+                authenticationProvider.setUserDetailsService(userDetailsService);
+                authenticationProvider.setPasswordEncoder(passwordEncoder());
+                return authenticationProvider;
+        }
 
-    @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
-    }
+        @Bean
+        AuthenticationManager authenticationManager(AuthenticationConfiguration authenticationConfiguration)
+                        throws Exception {
+                return authenticationConfiguration.getAuthenticationManager();
+        }
 
-    @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        http.csrf(csrf -> csrf.disable())
-                .cors(cors -> {})
-                .exceptionHandling(exception ->
-                        exception.authenticationEntryPoint(unauthorizedHandler))
-                .sessionManagement(session ->
-                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(authorizeRequests ->
-                        authorizeRequests
-                                .requestMatchers("/api/auth/**").permitAll()
-                                .requestMatchers("/v3/api-docs/**").permitAll()
-                                .requestMatchers("/api/public/**").permitAll()
-                                .requestMatchers("/api/stripe/webhook").permitAll()
-                                .requestMatchers("/api/admin/**").permitAll()
-                                .requestMatchers("/api/test/**").permitAll()
-                                .requestMatchers("/swagger-ui/**").permitAll()
-                                .requestMatchers("/images/**").permitAll()
-                                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                                .anyRequest().authenticated()
-                );
-        http.authenticationProvider(authenticationProvider());
-        http.headers(headers ->
-                headers.frameOptions(frameOptions ->
-                        frameOptions.sameOrigin()
-                ));
-        http.addFilterBefore(authTokenFilter, UsernamePasswordAuthenticationFilter.class);
-        return http.build();
-    }
+        @Bean
+        public PasswordEncoder passwordEncoder() {
+                return new BCryptPasswordEncoder();
+        }
 
-    @Bean
-    public WebSecurityCustomizer webSecurityCustomizer() {
-        return (web -> web.ignoring().requestMatchers("/v2/api-docs")
-                .requestMatchers("/configuration/ui")
-                .requestMatchers("/swagger-resources/**")
-                .requestMatchers("/configuration/security")
-                .requestMatchers("/swagger-ui.html")
-                .requestMatchers("/webjars/**")
-        );
-    }
+        @Bean
+        public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+                http.csrf(csrf -> csrf.disable())
+                                .cors(cors -> {
+                                })
+                                .exceptionHandling(exception -> exception.authenticationEntryPoint(unauthorizedHandler))
+                                .sessionManagement(session -> session
+                                                .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                                .authorizeHttpRequests(authorizeRequests -> authorizeRequests
+                                                .requestMatchers("/api/auth/**").permitAll()
+                                                .requestMatchers("/v3/api-docs/**").permitAll()
+                                                .requestMatchers("/api/public/**").permitAll()
+                                                .requestMatchers("/api/stripe/webhook").permitAll()
+                                                .requestMatchers("/api/test/**").permitAll()
+                                                .requestMatchers("/swagger-ui/**").permitAll()
+                                                .requestMatchers("/images/**").permitAll()
+                                                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                                                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                                                .anyRequest().authenticated());
+                http.authenticationProvider(authenticationProvider());
+                http.headers(headers -> headers.frameOptions(frameOptions -> frameOptions.sameOrigin()));
+                http.addFilterBefore(authTokenFilter, UsernamePasswordAuthenticationFilter.class);
+                http.addFilterAfter(rateLimitFilter, AuthTokenFilter.class);
+                return http.build();
+        }
+
+        @Bean
+        public WebSecurityCustomizer webSecurityCustomizer() {
+                return (web -> web.ignoring().requestMatchers("/v2/api-docs")
+                                .requestMatchers("/configuration/ui")
+                                .requestMatchers("/swagger-resources/**")
+                                .requestMatchers("/configuration/security")
+                                .requestMatchers("/swagger-ui.html")
+                                .requestMatchers("/webjars/**"));
+        }
 }

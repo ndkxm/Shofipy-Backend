@@ -1,14 +1,18 @@
 package com.ecommerce.project.controller;
 import com.ecommerce.project.dto.CategoryDTO;
 import com.ecommerce.project.dto.CategoryResponse;
+import com.ecommerce.project.exception.APIException;
+import com.ecommerce.project.repository.CategoryRepository;
 import com.ecommerce.project.service.CategoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 
 import static com.ecommerce.project.config.AppConstant.*;
@@ -18,6 +22,7 @@ import static com.ecommerce.project.config.AppConstant.*;
 @RequestMapping("/api")
 public class CategoryController {
 
+    private final CategoryRepository categoryRepository;
     private final CategoryService categoryService;
 
     @GetMapping("/public/categories")
@@ -35,6 +40,9 @@ public class CategoryController {
     @Operation(description = "Add Category")
     @PostMapping("/admin/category")
     public ResponseEntity<CategoryDTO> addCategory(@Valid @RequestBody CategoryDTO categoryDTO) {
+        if(categoryRepository.findByCategoryName(categoryDTO.getCategoryName()) != null) {
+            throw new APIException("Category already existed!");
+        }
         CategoryDTO savedCategoryDTO = categoryService.createCategory(categoryDTO);
         return new ResponseEntity<>(savedCategoryDTO, HttpStatus.CREATED);
     }
@@ -52,6 +60,15 @@ public class CategoryController {
                                                 ,@Valid @RequestBody CategoryDTO categoryDTO) {
             CategoryDTO  updatedCategory = categoryService.updateCategory(categoryId, categoryDTO);
             return new ResponseEntity<>(updatedCategory, HttpStatus.OK);
+    }
+
+    @Operation(description = "Upload Category Image")
+    @PutMapping(value = "/admin/category/{categoryId}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<CategoryDTO> uploadCategoryImage(
+            @PathVariable Long categoryId,
+            @RequestParam("file") MultipartFile file) {
+        CategoryDTO updatedCategory = categoryService.uploadCategoryImage(categoryId, file);
+        return new ResponseEntity<>(updatedCategory, HttpStatus.OK);
     }
 
 }

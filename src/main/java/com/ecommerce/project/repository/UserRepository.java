@@ -23,4 +23,6 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
     Long countByCreatedAtBetween(LocalDateTime start, LocalDateTime end);
 
     Optional<User> findByUserId(Long userId);
+
+    Optional<User> findByEmail(String email);
 }

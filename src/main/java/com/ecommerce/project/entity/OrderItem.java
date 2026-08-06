@@ -41,4 +41,10 @@ public class OrderItem {
 
     @Column(precision = 19, scale = 4)
     private BigDecimal orderedProductPrice;
+
+    @OneToOne(mappedBy = "orderItem", fetch = FetchType.EAGER)
+    private Refund refund;
+
+
+    private boolean isRevealed;
 }

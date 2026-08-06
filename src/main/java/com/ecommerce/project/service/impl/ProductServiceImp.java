@@ -36,6 +36,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -80,6 +81,7 @@ public class ProductServiceImp implements ProductService {
     private String imageBaseURL;
 
     @Override
+    @PreAuthorize("hasAnyRole('ADMIN', 'STAFF')")
     public ProductDTO addProduct(ProductDTO productDTO) {
         Set<Long> categoriesId = productDTO.getCategoriesId();
         Set<Long> genresId = productDTO.getGenresId();
@@ -135,6 +137,7 @@ public class ProductServiceImp implements ProductService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public ProductDTO addProductWithMedia(ProductDTO productDTO,
             MultipartFile thumbnail,
             List<MultipartFile> descriptionImages) throws IOException {
@@ -331,6 +334,7 @@ public class ProductServiceImp implements ProductService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ProductDTO updateProductById(Long productId, ProductDTO productDTO) {
         Product productWithId = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "productId", productId));
@@ -369,6 +373,7 @@ public class ProductServiceImp implements ProductService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ProductDTO updateProductImage(Long productId, MultipartFile file) throws IOException {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "productId", productId));
@@ -378,9 +383,6 @@ public class ProductServiceImp implements ProductService {
         return modelMapper.map(product, ProductDTO.class);
     }
 
-    /**
-     * specialPrice = price * (1 - discount / 100)
-     */
     private BigDecimal calculateSpecialPrice(BigDecimal price, BigDecimal discount) {
         if (price == null)
             return BigDecimal.ZERO;

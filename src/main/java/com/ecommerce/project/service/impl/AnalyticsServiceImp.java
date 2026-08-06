@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 import com.ecommerce.project.dto.AnalyticsResponse;
@@ -30,6 +31,7 @@ public class AnalyticsServiceImp implements AnalyticsService {
     private final UserRepository userRepository;
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public AnalyticsResponse getAnalytics() {
 
         LocalDate today = LocalDate.now();
@@ -67,6 +69,7 @@ public class AnalyticsServiceImp implements AnalyticsService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
     public RevenueChartDTO getRevenueForChart(LocalDate from, LocalDate to, String groupBy) {
 
         if (from == null) {

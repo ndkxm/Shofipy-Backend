@@ -10,31 +10,31 @@ import jakarta.transaction.Transactional;
 import java.util.List;
 
 public interface OrderService {
-    OrderDTO placeOrder(String email, String paymentMethod, String pgName,
+    public OrderDTO placeOrder(String email, String paymentMethod, String pgName,
                         String pgStatus, String pgResponseMessage, String pgPaymentId);
 
     @Transactional
-    Order createPendingStripeOrder(String email, StripePaymentDTO stripePaymentDTO);
+    public Order createPendingStripeOrder(String email, StripePaymentDTO stripePaymentDTO);
 
     @Transactional
-    OrderDTO markOrderPaidFromStripe(Long orderId, String paymentIntentId, Long amountReceived, String currency,
+    public OrderDTO markOrderPaidFromStripe(Long orderId, String paymentIntentId, Long amountReceived, String currency,
                                      String paymentStatus, String responseMessage);
 
     @Transactional
-    OrderDTO cancelPendingOrder(Long orderId, String cancellationReason, String nextStatus);
+    public OrderDTO cancelPendingOrder(Long orderId, String cancellationReason, String nextStatus);
 
     @Transactional
-    void expirePendingOrders();
+    public void expirePendingOrders();
 
-    OrderDTO getUserOrder(Long orderId, Long userId);
+    public OrderDTO getUserOrder(Long orderId, Long userId);
 
-    List<OrderDTO> getUserOrders(Long userId);
+    public List<OrderDTO> getUserOrders(Long userId);
+
+
+
+    public OrderResponse getAllOrder(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder, String keyword);
 
     @Transactional
-    OrderDTO cancelUserOrder(Long orderId, Long userId, String paymentStatus, String paymentMessage);
+    public OrderDTO updateOrderStatus(Long orderId, OrderStatus status);
 
-    OrderResponse getAllOrder(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder, String keyword);
-
-    @Transactional
-    OrderDTO updateOrderStatus(Long orderId, OrderStatus status);
 }

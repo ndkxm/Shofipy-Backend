@@ -28,6 +28,8 @@ public class Category {
     @Size(min = 5, message = "Category's name must contain at least 5 characters")
     private String categoryName;
 
+    private String image;
+
     @ToString.Exclude
     @ManyToMany(mappedBy = "categories")
     private List<Product> products;

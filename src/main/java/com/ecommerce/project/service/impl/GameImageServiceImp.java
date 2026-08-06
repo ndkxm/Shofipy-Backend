@@ -11,6 +11,7 @@ import com.ecommerce.project.service.FileService;
 import com.ecommerce.project.service.GameImageService;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -35,6 +36,7 @@ public class GameImageServiceImp implements GameImageService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public GameImageDTO addImageToProduct(Long productId, MultipartFile file) throws IOException {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "productId", productId));
@@ -70,19 +72,17 @@ public class GameImageServiceImp implements GameImageService {
 
     @Override
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public GameImageDTO deleteImage(Long productId, Long imageId) {
-        // Kiểm tra game tồn tại
         if (!productRepository.existsById(productId)) {
             throw new ResourceNotFoundException("Product", "productId", productId);
         }
-        // Kiểm tra ảnh thuộc đúng game này
         GameImage gameImage = gameImageRepository
                 .findByImageIdAndProductProductId(imageId, productId)
                 .orElseThrow(() -> new ResourceNotFoundException("GameImage", "imageId", imageId));
 
         gameImageRepository.delete(gameImage);
 
-        // Reindex displayOrder sau khi xóa để không bị gap
         reindexDisplayOrder(productId);
 
         return modelMapper.map(gameImage, GameImageDTO.class);
@@ -98,7 +98,6 @@ public class GameImageServiceImp implements GameImageService {
         List<GameImage> existingImages = gameImageRepository
                 .findByProductProductIdOrderByDisplayOrder(productId);
 
-        // Validate: list truyền vào phải khớp đúng số ảnh của game
         if (orderedImageIds.size() != existingImages.size()) {
             throw new APIException("List of image are not valid");
         }
@@ -124,7 +123,6 @@ public class GameImageServiceImp implements GameImageService {
                 .toList();
     }
 
-    // Sau khi xóa, gán lại displayOrder 0, 1, 2, ... cho các ảnh còn lại
     private void reindexDisplayOrder(Long productId) {
         List<GameImage> remaining = gameImageRepository
                 .findByProductProductIdOrderByDisplayOrder(productId);

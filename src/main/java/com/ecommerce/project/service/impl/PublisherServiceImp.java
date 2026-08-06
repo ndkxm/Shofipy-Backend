@@ -7,16 +7,17 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
-import com.ecommerce.project.dto.GenreDTO;
-import com.ecommerce.project.dto.GenreResponse;
 import com.ecommerce.project.dto.PublisherDTO;
 import com.ecommerce.project.dto.PublisherResponse;
-import com.ecommerce.project.entity.Genre;
 import com.ecommerce.project.entity.Publisher;
 import com.ecommerce.project.exception.APIException;
+import com.ecommerce.project.exception.ResourceNotFoundException;
 import com.ecommerce.project.repository.PublisherRepository;
+import com.ecommerce.project.service.CloudinaryService;
 import com.ecommerce.project.service.PublisherService;
 
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,8 @@ public class PublisherServiceImp implements PublisherService {
     private final ModelMapper modelMapper;
 
     private final PublisherRepository publisherRepository;
+
+    private final CloudinaryService cloudinaryService;
 
     @Override
     public PublisherResponse getAllPublisher(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
@@ -53,6 +56,50 @@ public class PublisherServiceImp implements PublisherService {
         publisherResponse.setLastPage(publisherPage.isLast());
 
         return publisherResponse;
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    public PublisherDTO createPublisher(PublisherDTO publisherDTO) {
+        if(publisherRepository.findByPublisherName(publisherDTO.getPublisherName()) != null){
+            throw new APIException("This publisher already existed!");
+        }
+        Publisher publisher = modelMapper.map(publisherDTO, Publisher.class);
+        Publisher saved = publisherRepository.save(publisher);
+        return modelMapper.map(saved, PublisherDTO.class);
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    public PublisherDTO updatePublisher(Long publisherId, PublisherDTO publisherDTO) {
+        Publisher publisher = publisherRepository.findById(publisherId)
+                .orElseThrow(() -> new ResourceNotFoundException("Publisher", "publisherId", publisherId));
+        publisher.setPublisherName(publisherDTO.getPublisherName());
+        if (publisherDTO.getImage() != null && !publisherDTO.getImage().isBlank()) {
+            publisher.setImage(publisherDTO.getImage());
+        }
+        Publisher saved = publisherRepository.save(publisher);
+        return modelMapper.map(saved, PublisherDTO.class);
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    public String deletePublisher(Long publisherId) {
+        Publisher publisher = publisherRepository.findById(publisherId)
+                .orElseThrow(() -> new ResourceNotFoundException("Publisher", "publisherId", publisherId));
+        publisherRepository.delete(publisher);
+        return "Delete PublisherId: " + publisherId + " Successfully";
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    public PublisherDTO uploadPublisherImage(Long publisherId, MultipartFile file) {
+        Publisher publisher = publisherRepository.findById(publisherId)
+                .orElseThrow(() -> new ResourceNotFoundException("Publisher", "publisherId", publisherId));
+        String imageUrl = cloudinaryService.upload(file);
+        publisher.setImage(imageUrl);
+        publisherRepository.save(publisher);
+        return modelMapper.map(publisher, PublisherDTO.class);
     }
 
 }

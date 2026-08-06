@@ -12,6 +12,7 @@ import lombok.NoArgsConstructor;
 public class CategoryDTO {
     private Long categoryId;
     private String categoryName;
+    private String image;
 
     public CategoryDTO(String catName) {
         this.categoryName = catName;

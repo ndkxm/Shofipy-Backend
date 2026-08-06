@@ -33,8 +33,7 @@ public class StripeServiceImp implements StripeService {
             @Value("${stripe.webhook.secret:}") String webhookSecret,
             OrderService orderService,
             PaymentRepository paymentRepository,
-            AuthUtils authUtils
-    ) {
+            AuthUtils authUtils) {
         Stripe.apiKey = stripeSecretKey;
         this.webhookSecret = webhookSecret;
         this.orderService = orderService;
@@ -61,8 +60,7 @@ public class StripeServiceImp implements StripeService {
                                     .builder()
                                     .setEnabled(true)
                                     .setAllowRedirects(
-                                            PaymentIntentCreateParams.AutomaticPaymentMethods.AllowRedirects.NEVER
-                                    )
+                                            PaymentIntentCreateParams.AutomaticPaymentMethods.AllowRedirects.NEVER)
                                     .build())
                     .build();
             PaymentIntent paymentIntent = PaymentIntent.create(params);
@@ -72,16 +70,17 @@ public class StripeServiceImp implements StripeService {
             paymentRepository.save(order.getPayment());
             return new StripeCheckoutResponseDTO(order.getOrderId(), paymentIntent.getClientSecret());
         } catch (StripeException e) {
-            orderService.cancelPendingOrder(order.getOrderId(), "Stripe payment initialization failed.", "PAYMENT_FAILED");
+            orderService.cancelPendingOrder(order.getOrderId(), "Stripe payment initialization failed.",
+                    "PAYMENT_FAILED");
             throw e;
         }
     }
 
     @Override
-    public Refund refundPaymentIntent(String paymentIntentId, Long amount, Long orderId) throws StripeException {
+    public Refund refundPaymentIntent(String paymentIntentId, Long amount, Long orderItemId) throws StripeException {
         RefundCreateParams.Builder builder = RefundCreateParams.builder()
                 .setPaymentIntent(paymentIntentId)
-                .putMetadata("orderId", String.valueOf(orderId));
+                .putMetadata("orderItemId", String.valueOf(orderItemId));
 
         if (amount != null && amount > 0) {
             builder.setAmount(amount);
@@ -120,7 +119,6 @@ public class StripeServiceImp implements StripeService {
 
         String orderIdValue = paymentIntent.getMetadata().get("orderId");
         if (orderIdValue == null) {
-            // Có thể là payment intent không liên quan đến hệ thống này, bỏ qua
             return;
         }
 
@@ -132,10 +130,10 @@ public class StripeServiceImp implements StripeService {
                     paymentIntent.getAmountReceived(),
                     paymentIntent.getCurrency(),
                     paymentIntent.getStatus(),
-                    "Stripe webhook confirmed payment."
-            );
+                    "Stripe webhook confirmed payment.");
             case "payment_intent.payment_failed", "payment_intent.canceled" ->
-                    orderService.cancelPendingOrder(orderId, "Stripe reported that payment did not complete.", "PAYMENT_FAILED");
+                orderService.cancelPendingOrder(orderId, "Stripe reported that payment did not complete.",
+                        "PAYMENT_FAILED");
             default -> {
             }
         }
