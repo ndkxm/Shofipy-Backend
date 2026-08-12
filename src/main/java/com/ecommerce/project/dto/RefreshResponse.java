@@ -11,5 +11,4 @@ import lombok.Setter;
 @NoArgsConstructor
 public class RefreshResponse {
     private String accessToken;
-    private String refreshToken;
 }
