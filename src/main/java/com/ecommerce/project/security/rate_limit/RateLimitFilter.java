@@ -70,7 +70,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private boolean isAuthEndpoint(String path) {
-        return path.startsWith("/api/auth/");
+        return path.startsWith("/api/auth/login") || path.startsWith("/api/auth/register");
     }
 
     private boolean isPaymentEndpoint(String path, String method) {

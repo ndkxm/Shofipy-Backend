@@ -22,13 +22,13 @@ public class RateLimitServiceImp implements RateLimitService {
 
         private static final Supplier<BucketConfiguration> AUTH_CONFIG = () -> BucketConfiguration.builder()
                         .addLimit(Bandwidth.builder()
-                                        .capacity(5).refillIntervally(5, Duration.ofMinutes(15)).build())
+                                        .capacity(10).refillIntervally(10, Duration.ofMinutes(5)).build())
                         .build();
 
         private static final Supplier<BucketConfiguration> PAYMENT_CONFIG = () -> BucketConfiguration.builder()
                         .addLimit(Bandwidth.builder()
-                                        .capacity(5)
-                                        .refillIntervally(5, Duration.ofHours(1))
+                                        .capacity(10)
+                                        .refillIntervally(10, Duration.ofHours(1))
                                         .build())
                         .build();
 
