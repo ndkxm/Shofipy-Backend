@@ -1,6 +1,7 @@
 package com.ecommerce.project.service.impl;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.List;
 
 import org.modelmapper.ModelMapper;
@@ -12,6 +13,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.ecommerce.project.exception.APIException;
@@ -21,17 +23,19 @@ import com.ecommerce.project.entity.Role;
 import com.ecommerce.project.entity.User;
 import com.ecommerce.project.repository.RoleRepository;
 import com.ecommerce.project.repository.UserRepository;
+import com.ecommerce.project.repository.OrderRepository;
+import com.ecommerce.project.repository.RefreshTokenRepository;
+import com.ecommerce.project.repository.ResetTokenRepository;
 import com.ecommerce.project.dto.AdminCreateUserRequest;
 import com.ecommerce.project.dto.AdminUpdateRoleRequest;
 import com.ecommerce.project.dto.UserUpdateInfoRequest;
 import com.ecommerce.project.dto.UserUpdatePasswordRequest;
-import com.ecommerce.project.dto.ProductDTO;
-import com.ecommerce.project.dto.ProductResponse;
 import com.ecommerce.project.dto.UserInfoResponse;
 import com.ecommerce.project.dto.UserUpdateInfoResponse;
 import com.ecommerce.project.dto.AdminUserResponse;
 import com.ecommerce.project.service.FileService;
 import com.ecommerce.project.service.UserService;
+import com.ecommerce.project.util.AuthUtils;
 
 import lombok.RequiredArgsConstructor;
 
@@ -40,14 +44,14 @@ import lombok.RequiredArgsConstructor;
 public class UserServiceImp implements UserService {
 
     private final FileService fileService;
-
     private final UserRepository userRepository;
-
     private final ModelMapper modelMapper;
-
     private final PasswordEncoder passwordEncoder;
-
     private final RoleRepository roleRepository;
+    private final AuthUtils authUtils;
+    private final OrderRepository orderRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final ResetTokenRepository resetTokenRepository;
 
     @Override
     public void updateAvatarByUserId(Long userId, MultipartFile file) throws IOException {
@@ -110,8 +114,8 @@ public class UserServiceImp implements UserService {
                     userInfoResponse.setRole(role);
                     return userInfoResponse;
                 }).toList();
-        AdminUserResponse adminUserResponse = new AdminUserResponse();
 
+        AdminUserResponse adminUserResponse = new AdminUserResponse();
         adminUserResponse.setContent(userResponseList);
         adminUserResponse.setTotalPages(userPage.getTotalPages());
         adminUserResponse.setTotalElements(userPage.getTotalElements());
@@ -161,7 +165,64 @@ public class UserServiceImp implements UserService {
         return response;
     }
 
-    // ── private helper ──────────────────────────────────────────────────────
+    @Override
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    public void deleteUser(Long userId) {
+        Long currentUserId = authUtils.loggedInUserId();
+        if (currentUserId.equals(userId)) {
+            throw new APIException("Cannot delete your own account.");
+        }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "userId", userId));
+        performDelete(user);
+    }
+
+    @Override
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    public int deleteUsers(List<Long> userIds) {
+        Long currentUserId = authUtils.loggedInUserId();
+        if (userIds.contains(currentUserId)) {
+            throw new APIException("Cannot delete your own account.");
+        }
+        List<User> users = userRepository.findAllById(userIds);
+        for (User u : users) {
+            performDelete(u);
+        }
+        return users.size();
+    }
+
+    @Override
+    public BigDecimal getTotalSpent(Long userId) {
+        return orderRepository.getTotalSpentByUserId(userId);
+    }
+
+    // ── private helpers ─────────────────────────────────────────────────────
+
+    /**
+     * Deletes a single user safely:
+     *  1. Nullify order.user references (preserve order history)
+     *  2. Delete refresh and reset tokens
+     *  3. Delete the user (cascade handles Cart + CartItems)
+     */
+    private void performDelete(User user) {
+        Long uid = user.getUserId();
+
+        // 1. Detach user from orders so order history is preserved
+        orderRepository.findAllByUserId(uid).forEach(order -> {
+            order.setUser(null);
+            orderRepository.save(order);
+        });
+
+        // 2. Delete related tokens
+        refreshTokenRepository.deleteByUser(user);
+        resetTokenRepository.deleteByUser(user);
+
+        // 3. Delete user (cascade handles Cart + CartItems)
+        userRepository.delete(user);
+    }
+
     private Role resolveRole(String roleStr) {
         if (roleStr == null) roleStr = "user";
         return switch (roleStr.toLowerCase()) {

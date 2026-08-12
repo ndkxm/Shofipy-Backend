@@ -21,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.DeleteMapping;
 
 import static com.ecommerce.project.config.AppConstant.PAGE_NUMBER;
 import static com.ecommerce.project.config.AppConstant.PAGE_SIZE;
@@ -35,6 +36,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+
+import com.ecommerce.project.dto.BulkDeleteRequest;
+import com.ecommerce.project.dto.APIResponse;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
 
 import com.ecommerce.project.dto.AdminUserResponse;
 
@@ -100,5 +108,29 @@ public class UserController {
         UserInfoResponse updated = userService.updateUserRole(userId, request);
         return new ResponseEntity<>(updated, HttpStatus.OK);
     }
-    
+
+    @DeleteMapping("/admin/users/{userId}")
+    @Operation(description = "Admin: Delete a single user")
+    public ResponseEntity<APIResponse> adminDeleteUser(@PathVariable Long userId) {
+        userService.deleteUser(userId);
+        return new ResponseEntity<>(new APIResponse("User deleted successfully.", true), HttpStatus.OK);
+    }
+
+    @DeleteMapping("/admin/users/bulk")
+    @Operation(description = "Admin: Bulk delete users by list of IDs")
+    public ResponseEntity<APIResponse> adminBulkDeleteUsers(@RequestBody BulkDeleteRequest request) {
+        int deleted = userService.deleteUsers(request.getUserIds());
+        return new ResponseEntity<>(new APIResponse(deleted + " user(s) deleted successfully.", true), HttpStatus.OK);
+    }
+
+    @GetMapping("/user/{userId}/total-spent")
+    @Operation(description = "Get total amount spent by the authenticated user")
+    public ResponseEntity<Map<String, BigDecimal>> getUserTotalSpent(@PathVariable Long userId) {
+        Long loggedInId = authUtils.loggedInUserId();
+        if (!loggedInId.equals(userId)) {
+            throw new APIException("Access denied: you can only view your own spending data.");
+        }
+        BigDecimal totalSpent = userService.getTotalSpent(userId);
+        return ResponseEntity.ok(Map.of("totalSpent", totalSpent));
+    }
 }

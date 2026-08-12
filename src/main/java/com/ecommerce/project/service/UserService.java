@@ -1,6 +1,8 @@
 package com.ecommerce.project.service;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.util.List;
 
 import org.springframework.web.multipart.MultipartFile;
 
@@ -25,4 +27,10 @@ public interface UserService {
     public UserInfoResponse createUser(AdminCreateUserRequest request);
 
     public UserInfoResponse updateUserRole(Long userId, AdminUpdateRoleRequest request);
+
+    public void deleteUser(Long userId);
+
+    public int deleteUsers(List<Long> userIds);
+
+    public BigDecimal getTotalSpent(Long userId);
 }
