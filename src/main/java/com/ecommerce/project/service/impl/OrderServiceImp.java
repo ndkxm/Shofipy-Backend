@@ -129,6 +129,11 @@ public class OrderServiceImp implements OrderService {
                 throw new APIException("Reserved quantity is inconsistent for " + product.getProductName());
             }
             product.setReservedQuantity(reservedQuantity - orderItem.getQuantity());
+
+            if (product.getQuantity() <= 0) {
+                throw new APIException("No stock");
+            }
+
             product.setQuantity(product.getQuantity() - orderItem.getQuantity());
             productRepository.save(product);
         }
@@ -192,7 +197,8 @@ public class OrderServiceImp implements OrderService {
 
         dto.setRevealed(orderItem.isRevealed());
         if (!orderItem.isRevealed() && dto.getGameKey() != null) {
-            dto.getGameKey().setGameKeyCode(null);
+            dto.getGameKey().setKeyCode(null);
+
         }
 
         if (orderItem.getRefund() != null) {
@@ -395,9 +401,10 @@ public class OrderServiceImp implements OrderService {
         paymentRepository.save(payment);
 
         convertReservationToSale(order);
-        removePurchasedItemsFromCart(order);
 
         assignKeyToOrderItem(order);
+
+        removePurchasedItemsFromCart(order);
 
         order.setOrderStatus(OrderStatus.PAID);
         order.setExpiresAt(null);
