@@ -84,9 +84,9 @@ public class WebSecurityConfig {
                                                 .requestMatchers("/v3/api-docs/**").permitAll()
                                                 .requestMatchers("/api/public/**").permitAll()
                                                 .requestMatchers("/api/stripe/webhook").permitAll()
-                                                .requestMatchers("/api/test/**").permitAll()
-                                                .requestMatchers("/swagger-ui/**").permitAll()
-                                                .requestMatchers("/images/**").permitAll()
+                                                .requestMatchers("/api/test/**").hasRole("ADMIN")
+                                                .requestMatchers("/swagger-ui/**").hasRole("ADMIN")
+                                                .requestMatchers("/images/**").hasRole("ADMIN")
                                                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                                                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                                                 .anyRequest().authenticated());
