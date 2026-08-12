@@ -1,0 +1,15 @@
+services:
+  backend:
+    build: .
+    env_file:
+      - .env
+    ports:
+      - "9090:9090"
+
+  stripe-cli:
+    image: stripe/stripe-cli:latest
+    command: listen --forward-to http://backend:9090/api/webhook
+    environment:
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
+    depends_on:
+      - backend
