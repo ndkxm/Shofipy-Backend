@@ -10,6 +10,7 @@ import com.ecommerce.project.repository.UserRepository;
 import com.ecommerce.project.security.jwt.JwtUtils;
 import com.ecommerce.project.dto.LoginRequest;
 import com.ecommerce.project.dto.LoginResponse;
+import com.ecommerce.project.dto.RefreshRequest;
 import com.ecommerce.project.dto.SignUpRequest;
 import com.ecommerce.project.dto.UserInfoResponse;
 import com.ecommerce.project.dto.MessageResponse;
@@ -18,12 +19,9 @@ import com.ecommerce.project.security.service.UserDetailsImp;
 import com.ecommerce.project.service.RefreshTokenService;
 
 import io.swagger.v3.oas.annotations.Operation;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -75,7 +73,6 @@ public class AuthController {
 
         String accessToken = jwtUtils.generateAccessToken(userDetails);
         String refreshToken = jwtUtils.generateRefreshToken(userDetails);
-        ResponseCookie responseCookie = jwtUtils.generateRefreshTokenCookie(refreshToken);
 
         refreshTokenService.createRefreshToken(user, refreshToken);
 
@@ -92,9 +89,10 @@ public class AuthController {
 
         LoginResponse loginResponse = new LoginResponse();
         loginResponse.setAccessToken(accessToken);
+        loginResponse.setRefreshToken(refreshToken);
         loginResponse.setUserInfoResponse(userInfoResponse);
 
-        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, responseCookie.toString()).body(loginResponse);
+        return ResponseEntity.ok().body(loginResponse);
     }
 
     @PostMapping("/register")
@@ -145,19 +143,22 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
-    public ResponseEntity<RefreshResponse> renewAccessToken(HttpServletRequest request) {
-        String tokenFromCookies = jwtUtils.getRefreshTokenFromCookie(request);
-        RefreshToken refreshToken = refreshTokenService.verifyRefreshToken(tokenFromCookies);
+    public ResponseEntity<RefreshResponse> renewAccessToken(@RequestBody RefreshRequest refreshRequest) {
+        String tokenFromBody = refreshRequest.getRefreshToken();
+        RefreshToken refreshToken = refreshTokenService.verifyRefreshToken(tokenFromBody);
 
         User user = userRepository.findByUserId(refreshToken.getUser().getUserId())
-        .orElseThrow(() -> new ResourceNotFoundException("User", "userId", refreshToken.getUser().getUserId()));
+                .orElseThrow(() -> new ResourceNotFoundException("User", "userId", refreshToken.getUser().getUserId()));
 
         UserDetailsImp userDetails = UserDetailsImp.build(user);
 
-        String accessToken = jwtUtils.generateAccessToken(userDetails);
+        // Rotating refresh token: revoke old, issue new
+        refreshTokenService.revokeRefreshToken(tokenFromBody);
+        String newAccessToken = jwtUtils.generateAccessToken(userDetails);
+        String newRefreshToken = jwtUtils.generateRefreshToken(userDetails);
+        refreshTokenService.createRefreshToken(user, newRefreshToken);
 
-        return ResponseEntity.ok(new RefreshResponse(accessToken));
-
+        return ResponseEntity.ok(new RefreshResponse(newAccessToken, newRefreshToken));
     }
 
     @GetMapping("/username")
@@ -182,15 +183,10 @@ public class AuthController {
 
     @PostMapping("/signout")
     @Operation(description = "Sign out")
-    public ResponseEntity<?> logout(Authentication authentication, HttpServletRequest request) {
-        String refreshToken = jwtUtils.getRefreshTokenFromCookie(request);
-        if (refreshToken != null) {
-            refreshTokenService.revokeRefreshToken(refreshToken);
+    public ResponseEntity<?> logout(@RequestBody(required = false) RefreshRequest refreshRequest) {
+        if (refreshRequest != null && refreshRequest.getRefreshToken() != null) {
+            refreshTokenService.revokeRefreshToken(refreshRequest.getRefreshToken());
         }
-
-        ResponseCookie cleanCookie = jwtUtils.generateCleanCookies();
-
-        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cleanCookie.toString())
-                .body(new MessageResponse("Successfully logged out!"));
+        return ResponseEntity.ok().body(new MessageResponse("Successfully logged out!"));
     }
 }
