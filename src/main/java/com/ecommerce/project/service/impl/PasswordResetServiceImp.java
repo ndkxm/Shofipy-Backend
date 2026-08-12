@@ -1,11 +1,14 @@
 package com.ecommerce.project.service.impl;
 
 import com.ecommerce.project.repository.ResetTokenRepository;
+
+import java.io.IOException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -16,9 +19,14 @@ import com.ecommerce.project.entity.User;
 import com.ecommerce.project.repository.UserRepository;
 import com.ecommerce.project.service.PasswordResetService;
 import com.fasterxml.jackson.databind.JsonSerializable.Base;
+import com.sendgrid.Method;
+import com.sendgrid.Request;
+import com.sendgrid.Response;
+import com.sendgrid.SendGrid;
+import com.sendgrid.helpers.mail.Mail;
+import com.sendgrid.helpers.mail.objects.Content;
+import com.sendgrid.helpers.mail.objects.Email;
 
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -33,7 +41,14 @@ public class PasswordResetServiceImp implements PasswordResetService {
 
   private final Base64.Encoder base64Encoder;
 
-  private final JavaMailSender mailSender;
+  @Value("${sendgrid.api-key}")
+  private String apiKey;
+
+  @Value("${sendgrid.from-email}")
+  private String fromEmail;
+
+  @Value("${sendgrid.from-name}")
+  private String fromName;
 
   @Override
   public void processRequest(String email) {
@@ -61,7 +76,7 @@ public class PasswordResetServiceImp implements PasswordResetService {
 
   @Override
   public void sendEmail(String email, String token) {
-    String resetUrl = "http://localhost:5173/reset-password?token=" + token;
+    String resetUrl = "https://shofipy-frontend-ecommerce.vercel.app/reset-password?token=" + token;
 
     String htmlContent = """
         <!DOCTYPE html>
@@ -205,22 +220,25 @@ public class PasswordResetServiceImp implements PasswordResetService {
         """
         .formatted(resetUrl, resetUrl);
 
+    Email from = new Email(fromEmail, fromName);
+    Email to = new Email(email);
+    Content content = new Content("text/html", htmlContent);
+    Mail mail = new Mail(from, "Reset your Shofipy password", to, content);
+
+    SendGrid sg = new SendGrid(apiKey);
+
+    Request request = new Request();
     try {
-      MimeMessage message = mailSender.createMimeMessage();
+      request.setMethod(Method.POST);
+      request.setEndpoint("mail/send");
+      request.setBody(mail.build());
 
-      MimeMessageHelper helper = new MimeMessageHelper(
-          message,
-          true,
-          "UTF-8");
+      Response response = sg.api(request);
 
-      helper.setTo(email);
-      helper.setSubject("Reset Your Shofipy Password");
-
-      helper.setText(htmlContent, true);
-
-      mailSender.send(message);
-
-    } catch (MessagingException e) {
+      if (response.getStatusCode() >= 400) {
+        throw new RuntimeException("SendGrid error: " + response.getStatusCode() + " - " + response.getBody());
+      }
+    } catch (IOException e) {
       throw new RuntimeException(
           "Failed to send reset password email",
           e);
