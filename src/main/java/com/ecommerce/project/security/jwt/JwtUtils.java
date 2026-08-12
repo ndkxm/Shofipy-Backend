@@ -79,8 +79,8 @@ public class JwtUtils {
 
     public ResponseCookie generateRefreshTokenCookie(String token) {
         ResponseCookie cookie = ResponseCookie.from(JwtCookies, token).path("/api")
-                .maxAge(Duration.ofMillis(JwtRefreshExpiration)).httpOnly(true).secure(jwtCookiesSecure)
-                .sameSite(jwtCookiesSecure ? "None" : "Lax").build();
+                .maxAge(Duration.ofMillis(JwtRefreshExpiration)).httpOnly(true).secure(true)
+                .sameSite("None").build();
         return cookie;
     }
 
