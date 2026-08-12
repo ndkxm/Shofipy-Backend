@@ -84,6 +84,7 @@ public class WebSecurityConfig {
                                                 .requestMatchers("/v3/api-docs/**").permitAll()
                                                 .requestMatchers("/api/public/**").permitAll()
                                                 .requestMatchers("/api/stripe/webhook").permitAll()
+                                                .requestMatchers("/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
                                                 .requestMatchers("/api/test/**").hasRole("ADMIN")
                                                 .requestMatchers("/swagger-ui/**").hasRole("ADMIN")
                                                 .requestMatchers("/images/**").hasRole("ADMIN")

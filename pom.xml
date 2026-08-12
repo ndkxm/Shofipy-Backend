@@ -156,10 +156,6 @@
             <artifactId>stripe-java</artifactId>
             <version>32.2.0</version>
         </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-mail</artifactId>
-        </dependency>
 
         <dependency>
             <groupId>com.bucket4j</groupId>
@@ -173,7 +169,12 @@
             <artifactId>bucket4j_jdk17-lettuce</artifactId>
             <version>8.19.0</version>
         </dependency>
-        
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
     </dependencies>
 
     <build>
