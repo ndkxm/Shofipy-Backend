@@ -1,6 +1,8 @@
 package com.ecommerce.project.dto;
 
+import com.ecommerce.project.entity.GameKeyStatus;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -9,7 +11,10 @@ import lombok.Setter;
 @Setter
 @AllArgsConstructor
 @NoArgsConstructor
+@Builder
 public class GameKeyDTO {
     private Long gameKeyId;
-    private String gameKeyCode;
+    private String keyCode;
+    private GameKeyStatus status;
+    private Long productId;
 }

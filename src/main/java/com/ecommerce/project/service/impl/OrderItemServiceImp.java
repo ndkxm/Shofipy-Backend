@@ -66,7 +66,7 @@ public class OrderItemServiceImp implements OrderItemService {
 
         dto.setRevealed(orderItem.isRevealed());
         if (!orderItem.isRevealed() && dto.getGameKey() != null) {
-            dto.getGameKey().setGameKeyCode(null);
+            dto.getGameKey().setKeyCode(null);
         }
 
         if (orderItem.getRefund() != null) {

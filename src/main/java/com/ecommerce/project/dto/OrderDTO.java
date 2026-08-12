@@ -15,7 +15,7 @@ import java.util.List;
 @AllArgsConstructor
 public class OrderDTO {
     private Long orderId;
-    private UserSummaryDTO user;   // DTO thay vì entity để tránh circular reference
+    private UserSummaryDTO user;
     private List<OrderItemDTO> orderItems;
     private LocalDateTime orderDate;
     private PaymentDTO payment;
