@@ -43,9 +43,11 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Query("SELECT COALESCE(SUM(o.totalAmount), 0) FROM Order o WHERE o.orderDate BETWEEN :start AND :end AND (o.orderStatus = 'PAID' OR o.orderStatus = 'DELIVERED')")
     BigDecimal getTodayTotalRevenue(LocalDateTime start, LocalDateTime end);
 
-    @Query("SELECT o FROM Order o WHERE " +
+    @Query("SELECT o FROM Order o JOIN o.user u WHERE " +
             "LOWER(CAST(o.orderId AS string)) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-            "LOWER(CAST(o.orderStatus AS string)) LIKE LOWER(CONCAT('%', :keyword, '%'))")
+            "LOWER(CAST(o.orderStatus AS string)) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+            "LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%'))"
+        )
     Page<Order> searchOrders(@Param("keyword") String keyword, Pageable pageable);
 
     Long countByOrderDateBetween(LocalDateTime start, LocalDateTime end);
@@ -101,4 +103,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             )
                         """, nativeQuery = true)
     Boolean checkIfUserBuyProduct(Long userId, Long productId);
+
+    @Query("SELECT COALESCE(SUM(o.totalAmount), 0) FROM Order o WHERE o.user.userId = :userId AND (o.orderStatus = 'PAID' OR o.orderStatus = 'DELIVERED')")
+    BigDecimal getTotalSpentByUserId(@Param("userId") Long userId);
 }
