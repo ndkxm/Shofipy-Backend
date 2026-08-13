@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import com.ecommerce.project.entity.ResetToken;
@@ -75,6 +76,7 @@ public class PasswordResetServiceImp implements PasswordResetService {
   }
 
   @Override
+  @Async("emailExecutor")
   public void sendEmail(String email, String token) {
     String resetUrl = "https://shofipy-frontend-ecommerce.vercel.app/reset-password?token=" + token;
 
