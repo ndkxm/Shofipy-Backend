@@ -36,7 +36,7 @@ public class CategoryServiceImp implements CategoryService {
     private final CloudinaryService cloudinaryService;
 
     @Override
-    @Cacheable(value = "categories", key = "'all'")
+    @Cacheable(value = "categories", key = "#pageNumber + '-' + #pageSize + '-' + #sortBy + '-' + #sortOrder")
     public CategoryResponse getAllCategories(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
 
         Sort sortInfo =  sortOrder.equalsIgnoreCase("asc")

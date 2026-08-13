@@ -35,7 +35,7 @@ public class PublisherServiceImp implements PublisherService {
     private final CloudinaryService cloudinaryService;
 
     @Override
-    @Cacheable(value = "publishers", key = "'all'")
+    @Cacheable(value = "publishers", key = "#pageNumber + '-' + #pageSize + '-' + #sortBy + '-' + #sortOrder")
     public PublisherResponse getAllPublisher(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
         Sort sortInfo = sortOrder.equalsIgnoreCase("asc")
                 ? Sort.by(sortBy).ascending()

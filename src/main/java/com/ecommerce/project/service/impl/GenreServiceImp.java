@@ -35,7 +35,7 @@ public class GenreServiceImp implements GenreService {
     private final CloudinaryService cloudinaryService;
 
     @Override
-    @Cacheable(value = "genres", key = "'all'")
+    @Cacheable(value = "genres", key = "#pageNumber + '-' + #pageSize + '-' + #sortBy + '-' + #sortOrder")
     public GenreResponse getAllGenre(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
 
         Sort sortInfo =  sortOrder.equalsIgnoreCase("asc")

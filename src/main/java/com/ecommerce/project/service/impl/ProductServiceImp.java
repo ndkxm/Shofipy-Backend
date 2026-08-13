@@ -271,7 +271,8 @@ public class ProductServiceImp implements ProductService {
     @Override
     @Cacheable(value = "products", key = "#productId")
     public ProductDTO getProduct(Long productId) {
-        Optional<Product> product = productRepository.findById(productId);
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product", "productId", productId));
         ProductDTO productDTO = modelMapper.map(product, ProductDTO.class);
         return productDTO;
     }

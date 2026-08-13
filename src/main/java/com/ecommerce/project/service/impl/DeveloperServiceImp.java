@@ -35,7 +35,7 @@ public class DeveloperServiceImp implements DeveloperService {
     private final CloudinaryService cloudinaryService;
 
     @Override
-    @Cacheable(value = "developers", key = "'all'")
+    @Cacheable(value = "developers", key = "#pageNumber + '-' + #pageSize + '-' + #sortBy + '-' + #sortOrder")
     public DeveloperResponse getAllDeveloper(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
         Sort sortInfo = sortOrder.equalsIgnoreCase("asc")
                 ? Sort.by(sortBy).ascending()
