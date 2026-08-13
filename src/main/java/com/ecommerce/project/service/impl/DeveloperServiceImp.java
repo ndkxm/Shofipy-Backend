@@ -3,6 +3,8 @@ package com.ecommerce.project.service.impl;
 import java.util.List;
 
 import org.modelmapper.ModelMapper;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -33,6 +35,7 @@ public class DeveloperServiceImp implements DeveloperService {
     private final CloudinaryService cloudinaryService;
 
     @Override
+    @Cacheable(value = "developers", key = "'all'")
     public DeveloperResponse getAllDeveloper(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
         Sort sortInfo = sortOrder.equalsIgnoreCase("asc")
                 ? Sort.by(sortBy).ascending()
@@ -60,8 +63,9 @@ public class DeveloperServiceImp implements DeveloperService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "developers", key = "'all'")
     public DeveloperDTO createDeveloper(DeveloperDTO developerDTO) {
-        if(developerRepository.findByDeveloperName(developerDTO.getDeveloperName()) != null){
+        if (developerRepository.findByDeveloperName(developerDTO.getDeveloperName()) != null) {
             throw new APIException("This developer already existed!");
         }
         Developer developer = modelMapper.map(developerDTO, Developer.class);
@@ -71,6 +75,7 @@ public class DeveloperServiceImp implements DeveloperService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "developers", key = "'all'")
     public DeveloperDTO updateDeveloper(Long developerId, DeveloperDTO developerDTO) {
         Developer developer = developerRepository.findById(developerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Developer", "developerId", developerId));
@@ -84,6 +89,7 @@ public class DeveloperServiceImp implements DeveloperService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "developers", key = "'all'")
     public String deleteDeveloper(Long developerId) {
         Developer developer = developerRepository.findById(developerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Developer", "developerId", developerId));
@@ -93,6 +99,7 @@ public class DeveloperServiceImp implements DeveloperService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "developers", key = "'all'")
     public DeveloperDTO uploadDeveloperImage(Long developerId, MultipartFile file) {
         Developer developer = developerRepository.findById(developerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Developer", "developerId", developerId));

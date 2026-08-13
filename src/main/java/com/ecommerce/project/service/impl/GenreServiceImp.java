@@ -3,6 +3,8 @@ package com.ecommerce.project.service.impl;
 import java.util.List;
 
 import org.modelmapper.ModelMapper;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -33,6 +35,7 @@ public class GenreServiceImp implements GenreService {
     private final CloudinaryService cloudinaryService;
 
     @Override
+    @Cacheable(value = "genres", key = "'all'")
     public GenreResponse getAllGenre(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
 
         Sort sortInfo =  sortOrder.equalsIgnoreCase("asc")
@@ -61,6 +64,7 @@ public class GenreServiceImp implements GenreService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "genres", key = "'all'")
     public GenreDTO createGenre(GenreDTO genreDTO) {
         if(genreRepository.findByGenreName(genreDTO.getGenreName()) != null){
             throw new APIException("This genre already existed!");
@@ -72,6 +76,7 @@ public class GenreServiceImp implements GenreService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "genres", key = "'all'")
     public GenreDTO updateGenre(Long genreId, GenreDTO genreDTO) {
         Genre genre = genreRepository.findById(genreId)
                 .orElseThrow(() -> new ResourceNotFoundException("Genre", "genreId", genreId));
@@ -85,6 +90,7 @@ public class GenreServiceImp implements GenreService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "genres", key = "'all'")
     public String deleteGenre(Long genreId) {
         Genre genre = genreRepository.findById(genreId)
                 .orElseThrow(() -> new ResourceNotFoundException("Genre", "genreId", genreId));
@@ -94,6 +100,7 @@ public class GenreServiceImp implements GenreService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "genres", key = "'all'")
     public GenreDTO uploadGenreImage(Long genreId, MultipartFile file) {
         Genre genre = genreRepository.findById(genreId)
                 .orElseThrow(() -> new ResourceNotFoundException("Genre", "genreId", genreId));

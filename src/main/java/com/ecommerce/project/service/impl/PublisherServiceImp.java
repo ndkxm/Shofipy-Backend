@@ -3,6 +3,8 @@ package com.ecommerce.project.service.impl;
 import java.util.List;
 
 import org.modelmapper.ModelMapper;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -33,6 +35,7 @@ public class PublisherServiceImp implements PublisherService {
     private final CloudinaryService cloudinaryService;
 
     @Override
+    @Cacheable(value = "publishers", key = "'all'")
     public PublisherResponse getAllPublisher(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
         Sort sortInfo = sortOrder.equalsIgnoreCase("asc")
                 ? Sort.by(sortBy).ascending()
@@ -60,6 +63,7 @@ public class PublisherServiceImp implements PublisherService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "publishers", key = "'all'")
     public PublisherDTO createPublisher(PublisherDTO publisherDTO) {
         if(publisherRepository.findByPublisherName(publisherDTO.getPublisherName()) != null){
             throw new APIException("This publisher already existed!");
@@ -71,6 +75,7 @@ public class PublisherServiceImp implements PublisherService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "publishers", key = "'all'")
     public PublisherDTO updatePublisher(Long publisherId, PublisherDTO publisherDTO) {
         Publisher publisher = publisherRepository.findById(publisherId)
                 .orElseThrow(() -> new ResourceNotFoundException("Publisher", "publisherId", publisherId));
@@ -84,6 +89,7 @@ public class PublisherServiceImp implements PublisherService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "publishers", key = "'all'")
     public String deletePublisher(Long publisherId) {
         Publisher publisher = publisherRepository.findById(publisherId)
                 .orElseThrow(() -> new ResourceNotFoundException("Publisher", "publisherId", publisherId));
@@ -93,6 +99,7 @@ public class PublisherServiceImp implements PublisherService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "publishers", key = "'all'")
     public PublisherDTO uploadPublisherImage(Long publisherId, MultipartFile file) {
         Publisher publisher = publisherRepository.findById(publisherId)
                 .orElseThrow(() -> new ResourceNotFoundException("Publisher", "publisherId", publisherId));

@@ -31,6 +31,8 @@ import lombok.RequiredArgsConstructor;
 
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -267,6 +269,7 @@ public class ProductServiceImp implements ProductService {
     }
 
     @Override
+    @Cacheable(value = "products", key = "#productId")
     public ProductDTO getProduct(Long productId) {
         Optional<Product> product = productRepository.findById(productId);
         ProductDTO productDTO = modelMapper.map(product, ProductDTO.class);
@@ -335,6 +338,7 @@ public class ProductServiceImp implements ProductService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "products", key = "#productId")
     public ProductDTO updateProductById(Long productId, ProductDTO productDTO) {
         Product productWithId = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "productId", productId));
@@ -358,6 +362,7 @@ public class ProductServiceImp implements ProductService {
     }
 
     @Override
+    @CacheEvict(value = "products", key = "#productId")
     public ProductDTO deleteProductById(Long productId) {
         Product deletedProduct = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "productId", productId));
@@ -374,6 +379,7 @@ public class ProductServiceImp implements ProductService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
+    @CacheEvict(value = "products", key = "#productId")
     public ProductDTO updateProductImage(Long productId, MultipartFile file) throws IOException {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "productId", productId));
