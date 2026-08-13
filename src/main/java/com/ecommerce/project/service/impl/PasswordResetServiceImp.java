@@ -52,6 +52,7 @@ public class PasswordResetServiceImp implements PasswordResetService {
   private String fromName;
 
   @Override
+  @Async("emailExecutor")
   public void processRequest(String email) {
     Optional<User> userOpt = userRepository.findByEmail(email);
     if (userOpt.isEmpty())
@@ -76,7 +77,6 @@ public class PasswordResetServiceImp implements PasswordResetService {
   }
 
   @Override
-  @Async("emailExecutor")
   public void sendEmail(String email, String token) {
     String resetUrl = "https://shofipy-frontend-ecommerce.vercel.app/reset-password?token=" + token;
 
