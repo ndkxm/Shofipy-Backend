@@ -36,7 +36,6 @@ public class CategoryServiceImp implements CategoryService {
     private final CloudinaryService cloudinaryService;
 
     @Override
-    @Cacheable(value = "categories", key = "#pageNumber + '-' + #pageSize + '-' + #sortBy + '-' + #sortOrder")
     public CategoryResponse getAllCategories(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
 
         Sort sortInfo =  sortOrder.equalsIgnoreCase("asc")
@@ -66,7 +65,6 @@ public class CategoryServiceImp implements CategoryService {
     
     @Override
     @PreAuthorize("hasRole('ADMIN')")
-    @CacheEvict(value = "categories", key = "'all'")
     public CategoryDTO createCategory(CategoryDTO categoryDTO) {
         Category categoryFromDB = categoryRepository.findByCategoryName(categoryDTO.getCategoryName());
         if (categoryFromDB != null) {
@@ -79,7 +77,6 @@ public class CategoryServiceImp implements CategoryService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
-    @CacheEvict(value = "categories", key = "'all'")
     public String deleteCategory(Long categoryId) {
         Category deletedCategory = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category", "CategoryId", categoryId));
@@ -89,7 +86,6 @@ public class CategoryServiceImp implements CategoryService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
-    @CacheEvict(value = "categories", key = "'all'")
     public CategoryDTO updateCategory(Long categoryId, CategoryDTO categoryDTO) {
         Category categoryFromDB = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category", "CategoryId", categoryId));
@@ -103,7 +99,6 @@ public class CategoryServiceImp implements CategoryService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
-    @CacheEvict(value = "categories", key = "'all'")
     public CategoryDTO uploadCategoryImage(Long categoryId, MultipartFile file) {
         Category category = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category", "CategoryId", categoryId));

@@ -35,7 +35,6 @@ public class DeveloperServiceImp implements DeveloperService {
     private final CloudinaryService cloudinaryService;
 
     @Override
-    @Cacheable(value = "developers", key = "#pageNumber + '-' + #pageSize + '-' + #sortBy + '-' + #sortOrder")
     public DeveloperResponse getAllDeveloper(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
         Sort sortInfo = sortOrder.equalsIgnoreCase("asc")
                 ? Sort.by(sortBy).ascending()
@@ -63,7 +62,6 @@ public class DeveloperServiceImp implements DeveloperService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
-    @CacheEvict(value = "developers", key = "'all'")
     public DeveloperDTO createDeveloper(DeveloperDTO developerDTO) {
         if (developerRepository.findByDeveloperName(developerDTO.getDeveloperName()) != null) {
             throw new APIException("This developer already existed!");
@@ -75,7 +73,6 @@ public class DeveloperServiceImp implements DeveloperService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
-    @CacheEvict(value = "developers", key = "'all'")
     public DeveloperDTO updateDeveloper(Long developerId, DeveloperDTO developerDTO) {
         Developer developer = developerRepository.findById(developerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Developer", "developerId", developerId));
@@ -89,7 +86,6 @@ public class DeveloperServiceImp implements DeveloperService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
-    @CacheEvict(value = "developers", key = "'all'")
     public String deleteDeveloper(Long developerId) {
         Developer developer = developerRepository.findById(developerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Developer", "developerId", developerId));
@@ -99,7 +95,6 @@ public class DeveloperServiceImp implements DeveloperService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
-    @CacheEvict(value = "developers", key = "'all'")
     public DeveloperDTO uploadDeveloperImage(Long developerId, MultipartFile file) {
         Developer developer = developerRepository.findById(developerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Developer", "developerId", developerId));
