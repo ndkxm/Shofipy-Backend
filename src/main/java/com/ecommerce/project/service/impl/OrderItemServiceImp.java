@@ -5,6 +5,7 @@ import com.ecommerce.project.repository.PaymentRepository;
 import com.ecommerce.project.repository.ProductRepository;
 import com.ecommerce.project.repository.RefundRepository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.modelmapper.ModelMapper;
@@ -31,6 +32,7 @@ import com.ecommerce.project.exception.ResourceNotFoundException;
 import com.ecommerce.project.repository.GameKeyRepository;
 import com.ecommerce.project.repository.OrderItemRepository;
 import com.ecommerce.project.service.OrderItemService;
+import com.ecommerce.project.util.AuthUtils;
 import com.stripe.model.PaymentRecord;
 
 import jakarta.transaction.Transactional;
@@ -56,11 +58,23 @@ public class OrderItemServiceImp implements OrderItemService {
 
     private final ModelMapper modelMapper;
 
-    /**
-     * Chuyển đổi OrderItem entity sang DTO với đầy đủ thông tin:
-     * - gameKeyCode chỉ được trả về sau khi user đã reveal (isRevealed = true)
-     * - refundStatus được lấy từ quan hệ Refund nếu tồn tại
-     */
+    private final AuthUtils authUtils;
+
+    // Keep in sync with the Returns/Policy pages.
+    private static final long REFUND_WINDOW_DAYS = 7;
+
+    /** Loads the item only if it belongs to the logged-in user (prevents IDOR via guessed orderItemId). */
+    // Row-locked: callers must be @Transactional so the lock is held until commit.
+    private OrderItem findOwnOrderItem(Long orderItemId) {
+        OrderItem orderItem = orderItemRepository.findByIdForUpdate(orderItemId).orElseThrow(
+                () -> new ResourceNotFoundException("Order Item", "orderItemId", orderItemId));
+        if (!orderItem.getOrder().getUser().getUserId().equals(authUtils.loggedInUserId())) {
+            // Same message as "not found" so attackers can't probe which ids exist.
+            throw new ResourceNotFoundException("Order Item", "orderItemId", orderItemId);
+        }
+        return orderItem;
+    }
+
     private OrderItemDTO mapOrderItem(OrderItem orderItem) {
         OrderItemDTO dto = modelMapper.map(orderItem, OrderItemDTO.class);
 
@@ -79,25 +93,22 @@ public class OrderItemServiceImp implements OrderItemService {
     @Override
     public void assignGameKey(OrderItem orderItem) {
         GameKey gameKey = gameKeyServiceImp.getAvailableGameKey(orderItem.getProduct().getProductId());
-
-        System.out.println("Fetched id = " + gameKey.getGameKeyId());
-
         orderItem.setGameKey(gameKey);
-
-        System.out.println("Before save id = " + gameKey.getGameKeyId());
-
         gameKey.setStatus(GameKeyStatus.SOLD);
-
         gameKeyRepository.save(gameKey);
-
-        System.out.println("After save id = " + gameKey.getGameKeyId());
         orderItemRepository.save(orderItem);
     }
 
     @Override
+    @Transactional
     public void requestForRefund(Long orderItemId, RefundRequest refundRequest) {
-        OrderItem orderItem = orderItemRepository.findById(orderItemId).orElseThrow(
-                () -> new ResourceNotFoundException("Order Item", "orderItemId", orderItemId));
+        OrderItem orderItem = findOwnOrderItem(orderItemId);
+        if (orderItem.getOrder().getOrderStatus() != OrderStatus.PAID) {
+            throw new APIException("Only paid orders can be refunded.");
+        }
+        if (orderItem.getOrder().getOrderDate().isBefore(LocalDateTime.now().minusDays(REFUND_WINDOW_DAYS))) {
+            throw new APIException("Refunds are only accepted within " + REFUND_WINDOW_DAYS + " days of purchase.");
+        }
         if (orderItem.isRevealed()) {
             throw new APIException("Cannot refund because this key was revealed before!");
         }
@@ -118,15 +129,19 @@ public class OrderItemServiceImp implements OrderItemService {
     }
 
     @Override
+    @Transactional
     public String revealGameKey(Long orderItemId) {
-        OrderItem orderItem = orderItemRepository.findById(orderItemId).orElseThrow(
-                () -> new ResourceNotFoundException("Order Item", "orderItemId", orderItemId));
+        OrderItem orderItem = findOwnOrderItem(orderItemId);
         if (orderItem.getOrder().getOrderStatus() != OrderStatus.PAID) {
             throw new APIException("Cannot reveal key: order has not been paid.");
         }
 
-        if (orderItem.getRefund() != null && orderItem.getRefund().getStatus() == RefundStatus.PENDING) {
-            throw new APIException("Cannot reveal key: refund is in progress.");
+        // Only a REJECTED refund lets the user see the key; PENDING/COMPLETED must not.
+        if (orderItem.getRefund() != null && orderItem.getRefund().getStatus() != RefundStatus.REJECTED) {
+            throw new APIException("Cannot reveal key: this item has a refund in progress or was refunded.");
+        }
+        if (orderItem.getGameKey() == null) {
+            throw new APIException("Cannot reveal key: no key is assigned to this item.");
         }
 
         orderItem.setRevealed(true);
@@ -145,17 +160,57 @@ public class OrderItemServiceImp implements OrderItemService {
         GameKey gameKey = orderItem.getGameKey();
         gameKey.setStatus(GameKeyStatus.AVAILABLE);
         gameKeyRepository.save(gameKey);
+
+        // Unlink so the refunded buyer no longer holds the key that goes back on sale
+        // (and the next buyer's OrderItem can take this game_key_id without a unique clash).
+        orderItem.setGameKey(null);
+        orderItemRepository.save(orderItem);
     }
 
     @Override
     @Transactional
     @PreAuthorize("hasRole('ADMIN')")
-    public OrderItemDTO refundlUserOrderItem(Long orderItemId, Long userId, RefundStatus refundStatus,
+    public OrderItem startRefund(Long orderItemId) {
+        OrderItem orderItem = orderItemRepository.findByIdForUpdate(orderItemId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order Item", "orderItemId", orderItemId));
+        Refund refund = orderItem.getRefund();
+        // PROCESSING is accepted too: it is a retry after an interrupted Stripe call,
+        // made safe by the Stripe idempotency key (same item -> same Stripe refund).
+        if (refund == null || (refund.getStatus() != RefundStatus.PENDING
+                && refund.getStatus() != RefundStatus.PROCESSING)) {
+            throw new APIException("Only PENDING refund requests can be approved.");
+        }
+        refund.setStatus(RefundStatus.PROCESSING);
+        refundRepository.save(refund);
+        return orderItem;
+    }
+
+    @Override
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    public void cancelRefundProcessing(Long orderItemId) {
+        OrderItem orderItem = orderItemRepository.findByIdForUpdate(orderItemId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order Item", "orderItemId", orderItemId));
+        Refund refund = orderItem.getRefund();
+        if (refund != null && refund.getStatus() == RefundStatus.PROCESSING) {
+            refund.setStatus(RefundStatus.PENDING);
+            refundRepository.save(refund);
+        }
+    }
+
+    @Override
+    @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
+    public OrderItemDTO refundlUserOrderItem(Long orderItemId, RefundStatus refundStatus,
             String stripeRefundId, RefundAccept refundAccept) {
-        OrderItem orderItem = orderItemRepository.findById(orderItemId)
+        OrderItem orderItem = orderItemRepository.findByIdForUpdate(orderItemId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order Item", "orderItemId", orderItemId));
 
-        Refund refund = refundRepository.findByOrderItemOrderItemId(orderItemId);
+        Refund refund = orderItem.getRefund();
+        // Guards against two concurrent approvals both restoring stock / the key.
+        if (refund == null || refund.getStatus() != RefundStatus.PROCESSING) {
+            throw new APIException("Refund is not being processed (already completed?).");
+        }
 
         refund.setStatus(refundStatus);
         refund.setStripeRefundId(stripeRefundId);
@@ -173,10 +228,11 @@ public class OrderItemServiceImp implements OrderItemService {
     @Transactional
     @PreAuthorize("hasRole('ADMIN')")
     public OrderItemDTO rejectRefundItem(Long orderItemId, RefundAccept refundAccept) {
-        OrderItem orderItem = orderItemRepository.findById(orderItemId)
+        // Same row lock as startRefund, so approve and reject can't interleave.
+        OrderItem orderItem = orderItemRepository.findByIdForUpdate(orderItemId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order Item", "orderItemId", orderItemId));
 
-        Refund refund = refundRepository.findByOrderItemOrderItemId(orderItemId);
+        Refund refund = orderItem.getRefund();
         if (refund == null) {
             throw new APIException("No refund request found for this order item.");
         }
@@ -188,7 +244,7 @@ public class OrderItemServiceImp implements OrderItemService {
         refund.setAdminNote(refundAccept.getAdminNote());
         refundRepository.save(refund);
 
-        // Re-fetch để lấy trạng thái mới nhất
+        // Re-fetch
         OrderItem updated = orderItemRepository.findById(orderItemId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order Item", "orderItemId", orderItemId));
         return mapOrderItem(updated);

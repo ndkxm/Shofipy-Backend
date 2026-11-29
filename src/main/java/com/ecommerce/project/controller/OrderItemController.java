@@ -21,16 +21,15 @@ import com.ecommerce.project.dto.RefundRequest;
 import com.ecommerce.project.entity.OrderItem;
 import com.ecommerce.project.entity.RefundStatus;
 import com.ecommerce.project.exception.APIException;
-import com.ecommerce.project.exception.ResourceNotFoundException;
-import com.ecommerce.project.repository.OrderItemRepository;
 import com.ecommerce.project.service.OrderItemService;
 import com.ecommerce.project.service.OrderService;
 import com.ecommerce.project.service.StripeService;
 import com.ecommerce.project.util.AuthUtils;
+import com.stripe.exception.InvalidRequestException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Refund;
 
-import io.swagger.v3.oas.annotations.parameters.RequestBody;
+import org.springframework.web.bind.annotation.RequestBody;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -46,24 +45,29 @@ public class OrderItemController {
 
     private final AuthUtils authUtils;
 
-    private final OrderItemRepository orderItemRepository;
-
-    @PatchMapping("/users/{userId}/order/{orderItemId}/accept-refund")
-    public ResponseEntity<OrderItemDTO> refundUserOrder(@PathVariable Long orderItemId, @PathVariable Long userId, @RequestBody RefundAccept refundAccept)
+    // Under /api/admin/** so the URL rule blocks non-admins BEFORE Stripe is called.
+    @PatchMapping("/admin/orders/items/{orderItemId}/accept-refund")
+    public ResponseEntity<OrderItemDTO> refundUserOrder(@PathVariable Long orderItemId, @RequestBody RefundAccept refundAccept)
             throws StripeException {
-        OrderItem orderItem = orderItemRepository.findById(orderItemId).orElseThrow(
-                () -> new ResourceNotFoundException("Order Item", "orderItemId", orderItemId));
-        if (orderItem.getRefund() != null &&
-                orderItem.getRefund().getStatus() == RefundStatus.COMPLETED) {
-            throw new APIException("Order item has already been refunded");
-        }
+        // Step 1 (own transaction): PENDING -> PROCESSING. A concurrent reject now fails.
+        OrderItem orderItem = orderItemService.startRefund(orderItemId);
         long refundAmount = (orderItem.getOrderedProductPrice() == null ? 0L
                 : orderItem.getOrderedProductPrice()
                         .multiply(BigDecimal.valueOf(100))
                         .longValue());
-        Refund stripeRefund = stripeService.refundPaymentIntent(orderItem.getOrder().getPayment().getPgPaymentId(), refundAmount,
-                orderItemId);
-        return ResponseEntity.ok(orderItemService.refundlUserOrderItem(orderItemId, userId, RefundStatus.COMPLETED, stripeRefund.getId(), refundAccept));
+        // Step 2: Stripe call, outside any DB transaction.
+        Refund stripeRefund;
+        try {
+            stripeRefund = stripeService.refundPaymentIntent(orderItem.getOrder().getPayment().getPgPaymentId(),
+                    refundAmount, orderItemId);
+        } catch (InvalidRequestException e) {
+            // Stripe rejected the request, so no money moved: let the admin approve or reject again.
+            // Other errors (timeouts, network) stay PROCESSING: the refund may have happened, so retry Approve.
+            orderItemService.cancelRefundProcessing(orderItemId);
+            throw e;
+        }
+        // Step 3 (own transaction): PROCESSING -> COMPLETED, restore stock and key.
+        return ResponseEntity.ok(orderItemService.refundlUserOrderItem(orderItemId, RefundStatus.COMPLETED, stripeRefund.getId(), refundAccept));
     }
 
     @PatchMapping("/users/{userId}/order/{orderItemId}/request-refund")

@@ -10,9 +10,6 @@ import jakarta.transaction.Transactional;
 import java.util.List;
 
 public interface OrderService {
-    public OrderDTO placeOrder(String email, String paymentMethod, String pgName,
-                        String pgStatus, String pgResponseMessage, String pgPaymentId);
-
     @Transactional
     public Order createPendingStripeOrder(String email, StripePaymentDTO stripePaymentDTO);
 
