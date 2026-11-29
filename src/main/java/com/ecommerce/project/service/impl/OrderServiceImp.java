@@ -9,13 +9,16 @@ import com.ecommerce.project.dto.OrderResponse;
 import com.ecommerce.project.dto.StripePaymentDTO;
 import com.ecommerce.project.dto.UserSummaryDTO;
 import com.ecommerce.project.repository.*;
-import com.ecommerce.project.service.CartService;
 import com.ecommerce.project.service.OrderItemService;
 import com.ecommerce.project.service.OrderService;
 import com.ecommerce.project.util.AuthUtils;
 
+import com.stripe.exception.StripeException;
+import com.stripe.model.PaymentIntent;
+
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,6 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class OrderServiceImp implements OrderService {
@@ -48,13 +52,13 @@ public class OrderServiceImp implements OrderService {
 
     private final ProductRepository productRepository;
 
-    private final CartService cartService;
-
     private final ModelMapper modelMapper;
 
     private final AuthUtils authUtils;
 
     private final OrderItemService orderItemService;
+
+    private static final String STORE_CURRENCY = "usd";
 
     @Value("${checkout.pending-order-expiry-minutes:15}")
     private long pendingOrderExpiryMinutes;
@@ -226,78 +230,6 @@ public class OrderServiceImp implements OrderService {
         return orderDTO;
     }
 
-    private boolean validateStatusTransition(OrderStatus currentStatus, OrderStatus nextStatus) {
-        if (currentStatus == OrderStatus.CANCELLED || currentStatus == OrderStatus.EXPIRED) {
-            return false;
-        }
-        return true;
-    }
-
-    @Override
-    @Transactional
-    public OrderDTO placeOrder(String email, String paymentMethod, String pgName, String pgStatus,
-            String pgResponseMessage, String pgPaymentId) {
-
-        User user = authUtils.loggedInUser();
-
-        // Get user's cart
-        Cart cart = cartRepository.findCartByUserId(user.getUserId());
-        if (cart == null) {
-            throw new ResourceNotFoundException("Cart", "email", email);
-        }
-        // Create order with payment info
-        Order order = new Order();
-        order.setUser(user);
-        order.setOrderDate(LocalDateTime.now());
-        order.setTotalAmount(cart.getTotalPrice());
-        order.setCurrency("usd");
-        order.setOrderStatus(OrderStatus.PAID);
-
-        Payment payment = new Payment(paymentMethod, pgPaymentId, pgStatus, pgResponseMessage, pgName);
-        payment.setOrder(order);
-        payment = paymentRepository.save(payment);
-        order.setPayment(payment);
-        Order savedOrder = orderRepository.save(order);
-
-        // Create orderItem from product in cart
-        List<CartItem> cartItems = cart.getCartItems();
-        if (cartItems.isEmpty()) {
-            throw new APIException("Cart is empty");
-        }
-
-        List<OrderItem> orderItems = new ArrayList<>();
-        for (CartItem cartItem : cartItems) {
-            OrderItem orderItem = new OrderItem();
-            orderItem.setProduct(cartItem.getProduct());
-            orderItem.setQuantity(cartItem.getQuantity());
-            orderItem.setDiscount(cartItem.getDiscount());
-            orderItem.setOrderedProductPrice(cartItem.getPrice());
-            orderItem.setOrder(order);
-            orderItems.add(orderItem);
-        }
-        orderItems = orderItemRepository.saveAll(orderItems);
-        order.setOrderItems(orderItems);
-
-        // Update product stock
-        cartItems.forEach(item -> {
-            Long quantity = item.getQuantity();
-            Product product = item.getProduct();
-            product.setQuantity(product.getQuantity() - quantity);
-            productRepository.save(product);
-            // Clear cart
-            cartService.deleteProduct(cart.getCartId(), product.getProductId());
-        });
-        OrderDTO orderDTO = modelMapper.map(savedOrder, OrderDTO.class);
-        if (orderDTO.getOrderItems() == null) {
-            orderDTO.setOrderItems(new ArrayList<>());
-        }
-        orderItems.forEach(orderItem -> {
-            orderDTO.getOrderItems().add(mapOrderItem(orderItem));
-        });
-
-        return orderDTO;
-    }
-
     @Transactional
     public void assignKeyToOrderItem(Order order) {
         List<OrderItem> orderItems = order.getOrderItems();
@@ -326,7 +258,8 @@ public class OrderServiceImp implements OrderService {
         order.setUser(user);
         order.setOrderDate(LocalDateTime.now());
         order.setTotalAmount(totalAmount);
-        order.setCurrency(normalizeCurrency(stripePaymentDTO.getCurrency()));
+        // Prices are stored in USD: never trust a client-sent currency (e.g. "vnd" would charge ~100x less).
+        order.setCurrency(STORE_CURRENCY);
         order.setOrderStatus(OrderStatus.PENDING_PAYMENT);
         order.setExpiresAt(LocalDateTime.now().plusMinutes(pendingOrderExpiryMinutes));
 
@@ -416,7 +349,8 @@ public class OrderServiceImp implements OrderService {
     @Override
     @Transactional
     public OrderDTO cancelPendingOrder(Long orderId, String cancellationReason, String nextStatus) {
-        Order order = orderRepository.findById(orderId)
+        // Same lock as markOrderPaidFromStripe, so a cancel can't overwrite a just-PAID order.
+        Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "orderId", orderId));
         if (!OrderStatus.PENDING_PAYMENT.equals(order.getOrderStatus())) {
             return mapOrder(order);
@@ -425,6 +359,7 @@ public class OrderServiceImp implements OrderService {
         releaseReservation(order);
         Payment payment = order.getPayment();
         if (payment != null) {
+            cancelStripeIntent(payment.getPgPaymentId());
             payment.setPgStatus(nextStatus);
             payment.setPgResponseMessage(cancellationReason);
             paymentRepository.save(payment);
@@ -443,6 +378,21 @@ public class OrderServiceImp implements OrderService {
                 LocalDateTime.now());
         expiredOrders
                 .forEach(order -> cancelPendingOrder(order.getOrderId(), "Pending payment window expired.", "EXPIRED"));
+    }
+
+    /**
+     * Stops the customer from paying an order we no longer honour (expired / superseded).
+     * Best effort: if Stripe refuses (e.g. it already succeeded), the webhook auto-refunds it.
+     */
+    private void cancelStripeIntent(String paymentIntentId) {
+        if (paymentIntentId == null) {
+            return;
+        }
+        try {
+            PaymentIntent.retrieve(paymentIntentId).cancel();
+        } catch (StripeException e) {
+            log.warn("Could not cancel PaymentIntent {}: {}", paymentIntentId, e.getMessage());
+        }
     }
 
     private void cancelExistingPendingOrders(Long userId, String cancellationReason) {
@@ -483,9 +433,6 @@ public class OrderServiceImp implements OrderService {
         }
 
         List<Order> orderList = orderPage.getContent();
-        if (orderList.isEmpty()) {
-            throw new APIException("No order found!");
-        }
         List<OrderDTO> orderDTOList = orderList.stream().map(order -> modelMapper.map(order, OrderDTO.class)).toList();
 
         OrderResponse response = new OrderResponse();
@@ -505,12 +452,13 @@ public class OrderServiceImp implements OrderService {
     public OrderDTO updateOrderStatus(Long orderId, OrderStatus status) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "OrderId", orderId));
-        if (!validateStatusTransition(order.getOrderStatus(), status)) {
-            throw new APIException("Cannot update from this status!");
+        // PAID is set only by the Stripe webhook (it also assigns keys); undoing a paid item goes
+        // through the refund flow (it also refunds money and returns the key). The only safe manual
+        // change is cancelling an unpaid order, which must release stock and the PaymentIntent.
+        if (order.getOrderStatus() == OrderStatus.PENDING_PAYMENT && status == OrderStatus.CANCELLED) {
+            return cancelPendingOrder(orderId, "Cancelled by admin.", OrderStatus.CANCELLED.name());
         }
-        order.setOrderStatus(status);
-        orderRepository.save(order);
-
-        return mapOrder(order);
+        throw new APIException("Only an unpaid (PENDING_PAYMENT) order can be changed manually, and only to CANCELLED."
+                + " Use the refund flow for paid orders.");
     }
 }

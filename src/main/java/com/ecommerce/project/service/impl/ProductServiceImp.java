@@ -126,6 +126,7 @@ public class ProductServiceImp implements ProductService {
             product.setDescription(productDTO.getDescription());
             product.setDiscount(productDTO.getDiscount());
             product.setReservedQuantity(0L);
+            product.setQuantity(0L); // stock = number of keys; only GameKeyService changes it
             product.setWindows(productDTO.isWindows());
             product.setLinux(productDTO.isLinux());
             product.setMac(productDTO.isMac());
@@ -177,6 +178,7 @@ public class ProductServiceImp implements ProductService {
         product.setDescription(productDTO.getDescription());
         product.setDiscount(productDTO.getDiscount());
         product.setReservedQuantity(0L);
+        product.setQuantity(0L); // stock = number of keys; only GameKeyService changes it
         product.setWindows(productDTO.isWindows());
         product.setLinux(productDTO.isLinux());
         product.setMac(productDTO.isMac());
@@ -346,7 +348,6 @@ public class ProductServiceImp implements ProductService {
         productWithId.setDescription(productDTO.getDescription());
         productWithId.setPrice(productDTO.getPrice());
         productWithId.setDiscount(productDTO.getDiscount());
-        productWithId.setQuantity(productDTO.getQuantity());
         BigDecimal specialPrice = calculateSpecialPrice(productWithId.getPrice(), productWithId.getDiscount());
         productWithId.setSpecialPrice(specialPrice);
 

@@ -19,8 +19,14 @@ public interface OrderItemService {
 
     public void requestForRefund(Long orderItemId, RefundRequest refundRequest);
 
+    /** PENDING -> PROCESSING under a row lock, before calling Stripe. */
+    public OrderItem startRefund(Long orderItemId);
+
+    /** PROCESSING -> PENDING when Stripe definitely did not create the refund. */
+    public void cancelRefundProcessing(Long orderItemId);
+
     @Transactional
-    public OrderItemDTO refundlUserOrderItem(Long orderItemId, Long userId, RefundStatus refundStatus, String stripeRefundId, RefundAccept refundAccept);
+    public OrderItemDTO refundlUserOrderItem(Long orderItemId, RefundStatus refundStatus, String stripeRefundId, RefundAccept refundAccept);
 
     @Transactional
     public OrderItemDTO rejectRefundItem(Long orderItemId, RefundAccept refundAccept);

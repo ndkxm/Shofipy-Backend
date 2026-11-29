@@ -5,7 +5,6 @@ import com.ecommerce.project.exception.APIException;
 import com.ecommerce.project.dto.APIResponse;
 import com.ecommerce.project.dto.MessageResponse;
 import com.ecommerce.project.dto.OrderDTO;
-import com.ecommerce.project.dto.OrderRequest;
 import com.ecommerce.project.dto.OrderResponse;
 import com.ecommerce.project.dto.StripeCheckoutResponseDTO;
 import com.ecommerce.project.dto.StripePaymentDTO;
@@ -39,21 +38,6 @@ public class OrderController {
     private final AuthUtils authUtils;
 
     private final StripeService stripeService;
-
-    @PostMapping("/order/users/payments/{paymentMethod}")
-    @Operation(description = "Make an order")
-    public ResponseEntity<OrderDTO> orderProducts(@PathVariable String paymentMethod,
-            @RequestBody OrderRequest orderRequest) {
-        String email = authUtils.loggedInUserEmail();
-        OrderDTO order = orderService.placeOrder(
-                email,
-                paymentMethod,
-                orderRequest.getPgName(),
-                orderRequest.getPgStatus(),
-                orderRequest.getPgResponseMessage(),
-                orderRequest.getPgPaymentId());
-        return new ResponseEntity<>(order, HttpStatus.OK);
-    }
 
     @PostMapping("/order/stripe-client-secret")
     public ResponseEntity<StripeCheckoutResponseDTO> createClientSecret(@RequestBody StripePaymentDTO stripePaymentDTO)

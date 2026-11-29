@@ -14,13 +14,17 @@ import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
 import com.stripe.model.PaymentIntent;
 import com.stripe.model.Refund;
+import com.stripe.net.RequestOptions;
 import com.stripe.net.Webhook;
+
+import lombok.extern.slf4j.Slf4j;
 import com.stripe.param.RefundCreateParams;
 import com.stripe.param.PaymentIntentCreateParams;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service
 public class StripeServiceImp implements StripeService {
     private final OrderService orderService;
@@ -86,7 +90,9 @@ public class StripeServiceImp implements StripeService {
             builder.setAmount(amount);
         }
 
-        return Refund.create(builder.build());
+        // Idempotency key: a double-clicked "Approve" can never refund the same item twice.
+        return Refund.create(builder.build(),
+                RequestOptions.builder().setIdempotencyKey("refund-item-" + orderItemId).build());
     }
 
     @Override
@@ -124,13 +130,28 @@ public class StripeServiceImp implements StripeService {
 
         Long orderId = Long.parseLong(orderIdValue);
         switch (event.getType()) {
-            case "payment_intent.succeeded" -> orderService.markOrderPaidFromStripe(
-                    orderId,
-                    paymentIntent.getId(),
-                    paymentIntent.getAmountReceived(),
-                    paymentIntent.getCurrency(),
-                    paymentIntent.getStatus(),
-                    "Stripe webhook confirmed payment.");
+            case "payment_intent.succeeded" -> {
+                try {
+                    orderService.markOrderPaidFromStripe(
+                            orderId,
+                            paymentIntent.getId(),
+                            paymentIntent.getAmountReceived(),
+                            paymentIntent.getCurrency(),
+                            paymentIntent.getStatus(),
+                            "Stripe webhook confirmed payment.");
+                } catch (RuntimeException e) {
+                    // Money was taken but we can't fulfil the order (expired/cancelled, amount mismatch,
+                    // out of keys...). The DB changes were rolled back, so give the money back.
+                    log.error("Auto-refunding PaymentIntent {} for order {}: {}",
+                            paymentIntent.getId(), orderId, e.getMessage());
+                    Refund.create(RefundCreateParams.builder()
+                                    .setPaymentIntent(paymentIntent.getId())
+                                    .putMetadata("orderId", orderIdValue)
+                                    .putMetadata("reason", "auto-refund: order could not be fulfilled")
+                                    .build(),
+                            RequestOptions.builder().setIdempotencyKey("auto-refund-" + paymentIntent.getId()).build());
+                }
+            }
             case "payment_intent.payment_failed", "payment_intent.canceled" ->
                 orderService.cancelPendingOrder(orderId, "Stripe reported that payment did not complete.",
                         "PAYMENT_FAILED");

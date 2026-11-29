@@ -93,8 +93,10 @@ public class CartServiceImp implements CartService {
             CartDTO map = modelMapper.map(cart, CartDTO.class);
             List<ProductDTO> productDTOList = cart.getCartItems().stream()
                     .map(item -> {
-                        item.getProduct().setQuantity(item.getQuantity());
-                        return modelMapper.map(item.getProduct(), ProductDTO.class);
+                        // Set on the DTO, never on the managed Product (its quantity is real stock).
+                        ProductDTO dto = modelMapper.map(item.getProduct(), ProductDTO.class);
+                        dto.setQuantity(item.getQuantity());
+                        return dto;
                     }).toList();
             map.setProducts(productDTOList);
             return map;
@@ -111,8 +113,10 @@ public class CartServiceImp implements CartService {
         CartDTO cartDTO = modelMapper.map(cart, CartDTO.class);
         List<ProductDTO> productDTOList = cart.getCartItems().stream().map(
                 item -> {
-                    item.getProduct().setQuantity(item.getQuantity());
-                    return modelMapper.map(item.getProduct(), ProductDTO.class);
+                    // Set on the DTO, never on the managed Product (its quantity is real stock).
+                    ProductDTO dto = modelMapper.map(item.getProduct(), ProductDTO.class);
+                    dto.setQuantity(item.getQuantity());
+                    return dto;
                 }).toList();
         cartDTO.setProducts(productDTOList);
         return cartDTO;
