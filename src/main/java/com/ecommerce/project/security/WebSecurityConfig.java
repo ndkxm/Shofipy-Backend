@@ -80,6 +80,8 @@ public class WebSecurityConfig {
                                 .sessionManagement(session -> session
                                                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                                 .authorizeHttpRequests(authorizeRequests -> authorizeRequests
+                                                // Without this, any unhandled exception is forwarded to /error and masked as 401 "Full authentication is required".
+                                                .requestMatchers("/error").permitAll()
                                                 .requestMatchers("/api/auth/**").permitAll()
                                                 .requestMatchers("/v3/api-docs/**").permitAll()
                                                 .requestMatchers("/api/public/**").permitAll()

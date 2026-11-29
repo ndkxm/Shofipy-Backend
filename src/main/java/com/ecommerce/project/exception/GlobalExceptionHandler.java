@@ -40,6 +40,12 @@
             return new ResponseEntity<APIResponse>(apiResponse, HttpStatus.BAD_REQUEST);
         }
 
+        @ExceptionHandler(com.stripe.exception.StripeException.class)
+        public ResponseEntity<APIResponse> StripeExceptionHandler(com.stripe.exception.StripeException e) {
+            APIResponse apiResponse = new APIResponse("Stripe error: " + e.getUserMessage(), false);
+            return new ResponseEntity<APIResponse>(apiResponse, HttpStatus.BAD_GATEWAY);
+        }
+
         @ExceptionHandler(InvalidRefreshTokenException.class)
         public ResponseEntity<APIResponse> InvalidRefreshTokenExceptionHandler (InvalidRefreshTokenException e) {
             String message = e.getMessage();
